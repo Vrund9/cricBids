@@ -46,6 +46,15 @@ export class CreateTournamentDto {
   mode?: 'RANDOM' | 'CHIT'
 }
 
+/** Which columns the player list shows and which details the big screen shows. Keys are checked in common/display.ts. */
+export class DisplaySettingsDto {
+  @IsOptional() @IsArray() @ArrayMaxSize(40) @IsString({ each: true }) @MaxLength(70, { each: true })
+  listColumns?: string[]
+
+  @IsOptional() @IsArray() @ArrayMaxSize(40) @IsString({ each: true }) @MaxLength(70, { each: true })
+  screenFields?: string[]
+}
+
 export class UpdateTournamentDto {
   @IsOptional() @IsString() @MinLength(2) @MaxLength(100)
   name?: string

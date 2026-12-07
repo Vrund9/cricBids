@@ -200,7 +200,7 @@ export function HeroAuctionDemo() {
                   </ul>
                 </div>
                 <div className="card p-3">
-                  <p className="mb-2 text-[9px] font-semibold uppercase tracking-[0.25em] text-ink-400">Recent sales</p>
+                  <p className="mb-2 text-[9px] font-semibold uppercase tracking-[0.25em] text-ink-400">Recent buys</p>
                   <ul className="space-y-1.5">
                     {sales.map((s) => (
                       <li key={s.name} className="flex items-center gap-2 text-[11px]">

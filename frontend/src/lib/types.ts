@@ -188,6 +188,8 @@ export interface Tournament {
   plan: PlanName
   theme?: ThemeConfig | null
   planInfo: PlanInfo
+  /** Player-list columns and big-screen details */
+  display: DisplaySettings
   teams: Team[]
   stats: {
     players: number
@@ -220,6 +222,20 @@ export interface PublicPlayer {
   soldAt?: string | null
   /** Kept by a team before the auction */
   retained?: boolean
+  /** The details the organiser chose for the big screen (only on the player up for auction) */
+  details?: ScreenDetail[]
+}
+
+export interface ScreenDetail {
+  key: string
+  label: string
+  value: string
+}
+
+/** Player-list columns and big-screen details. Keys: a built-in field, or `x:<column heading>` from the Excel/form. */
+export interface DisplaySettings {
+  listColumns: string[]
+  screenFields: string[]
 }
 
 export interface SnapshotTeam {
