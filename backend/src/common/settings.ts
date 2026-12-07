@@ -15,7 +15,7 @@ export interface PlatformSettings {
   /** Banner shown at the top of the organiser app. */
   announcement: Announcement | null
   /** 'auto' follows the BILLING_MODE env var (demo outside production). */
-  billingMode: 'auto' | 'demo' | 'disabled'
+  billingMode: 'auto' | 'demo' | 'disabled' | 'razorpay'
   freeMaxTeams: number
   freeMaxPlayers: number
   proMaxTeams: number
@@ -70,7 +70,7 @@ export function validateSetting<K extends keyof PlatformSettings>(key: K, value:
       return { text, tone } as PlatformSettings[K]
     }
     case 'billingMode':
-      if (value !== 'auto' && value !== 'demo' && value !== 'disabled') throw new BadRequestException('billingMode must be auto, demo or disabled')
+      if (value !== 'auto' && value !== 'demo' && value !== 'disabled' && value !== 'razorpay') throw new BadRequestException('billingMode must be auto, demo, disabled or razorpay')
       return value as PlatformSettings[K]
     case 'freeMaxTeams':
     case 'proMaxTeams':

@@ -60,14 +60,17 @@ export interface PlanInfo {
   billingMode: BillingMode
 }
 
-export type BillingMode = 'demo' | 'disabled'
+export type BillingMode = 'demo' | 'disabled' | 'razorpay'
 
-/** "demo" activates purchases instantly with no charge — for development and trials until a payment gateway is wired in. */
+/**
+ * "demo" activates purchases instantly with no charge — for development and trials.
+ * "razorpay" takes payment through Razorpay Checkout (test or live, depending on the keys).
+ */
 export function billingMode(): BillingMode {
   const override = settings().billingMode
   if (override !== 'auto') return override
   const m = process.env.BILLING_MODE
-  if (m === 'demo' || m === 'disabled') return m
+  if (m === 'demo' || m === 'disabled' || m === 'razorpay') return m
   return process.env.NODE_ENV === 'production' ? 'disabled' : 'demo'
 }
 

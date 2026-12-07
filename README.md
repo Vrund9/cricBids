@@ -62,7 +62,7 @@ Set these for production:
 
 - **Backend:** `DATABASE_URL`, `JWT_SECRET` (long random value; the API refuses to boot with the default), `WEB_ORIGIN` (your site URL), `API_PUBLIC_URL`, and the optional `SMTP_*` for password-reset mail.
 - **Frontend:** `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_SITE_URL` (canonical URL used for SEO, sitemap and share links; set it at build time), and optionally `API_INTERNAL_URL`.
-- **Billing:** `BILLING_MODE=demo` makes upgrades activate instantly with no charge. It is the default outside production. In production it defaults to `disabled` (upgrades return 402) until a payment gateway is wired into `backend/src/billing/billing.controller.ts`.
+- **Billing:** `BILLING_MODE=demo` makes upgrades activate instantly with no charge. It is the default outside production; in production it defaults to `disabled` (upgrades return 402). `BILLING_MODE=razorpay` takes payment through Razorpay Checkout using `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` (test keys take fake payments), and unlocks add-ons only after the payment signature or the `/billing/razorpay/webhook` call (secret `RAZORPAY_WEBHOOK_SECRET`) is verified. The mode can also be switched in Admin → Settings.
 - **Uploads:** stored on disk in `backend/uploads`. Use a persistent volume, or swap `src/uploads/uploads.ts` for S3/R2.
 - **Scaling:** realtime runs in-process. For multiple API instances, add the Socket.IO Redis adapter. Bid correctness is already safe across instances, because each state write is version-checked.
 

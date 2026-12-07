@@ -54,6 +54,12 @@ services:
         value: https://bidwicket-api-dev.onrender.com
       - key: BILLING_MODE
         value: demo
+      - key: RAZORPAY_KEY_ID # rzp_test_… / rzp_live_…; used when BILLING_MODE=razorpay
+        sync: false
+      - key: RAZORPAY_KEY_SECRET
+        sync: false
+      - key: RAZORPAY_WEBHOOK_SECRET # Razorpay Dashboard → Webhooks → <API>/billing/razorpay/webhook
+        sync: false
       - key: ADMIN_EMAILS
         sync: false
       - key: GOOGLE_CLIENT_ID
@@ -106,10 +112,16 @@ services:
         value: https://bidwicket.co.in,https://www.bidwicket.co.in
       - key: API_PUBLIC_URL
         value: https://api.bidwicket.co.in
-      # No payment gateway is wired yet: "demo" activates purchases without charging.
-      # Switch to "disabled" (or change it in Admin → Settings) to stop free activations.
+      # "demo" activates purchases without charging. Set "razorpay" (here or in Admin → Settings)
+      # once the RAZORPAY_* keys are in; "disabled" stops purchases.
       - key: BILLING_MODE
         value: demo
+      - key: RAZORPAY_KEY_ID # rzp_test_… / rzp_live_…; used when BILLING_MODE=razorpay
+        sync: false
+      - key: RAZORPAY_KEY_SECRET
+        sync: false
+      - key: RAZORPAY_WEBHOOK_SECRET # Razorpay Dashboard → Webhooks → <API>/billing/razorpay/webhook
+        sync: false
       - key: ADMIN_EMAILS
         sync: false
       - key: GOOGLE_CLIENT_ID

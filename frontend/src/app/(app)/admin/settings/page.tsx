@@ -10,7 +10,7 @@ import { PlatformSettings, useAdmin } from '@/lib/admin'
 
 interface SettingsResponse {
   settings: PlatformSettings
-  effectiveBillingMode: 'demo' | 'disabled'
+  effectiveBillingMode: 'demo' | 'disabled' | 'razorpay'
   adminEmails: string[]
 }
 
@@ -94,11 +94,12 @@ export default function AdminSettingsPage() {
           <h2 className="mb-4 flex items-center gap-2 font-semibold"><Wallet className="h-4 w-4 text-gold" /> Billing</h2>
           <Field
             label="Upgrade mode"
-            hint={<>Currently <b className="text-white">{data.effectiveBillingMode}</b>. “Demo” activates Pro and Season Pass instantly with no charge (for trials). “Disabled” asks users to contact support.</>}
+            hint={<>Currently <b className="text-white">{data.effectiveBillingMode}</b>. “Demo” activates Pro and Season Pass instantly with no charge (for trials). “Disabled” asks users to contact support. “Razorpay” takes real payment (test or live depending on the server’s keys); without keys it behaves like Disabled.</>}
           >
             <Select value={form.billingMode} onChange={(e) => setForm({ ...form, billingMode: e.target.value as PlatformSettings['billingMode'] })} className="sm:w-72">
               <option value="auto">Automatic (server default)</option>
               <option value="demo">Demo: free instant upgrades</option>
+              <option value="razorpay">Razorpay: online payment</option>
               <option value="disabled">Disabled: contact support</option>
             </Select>
           </Field>

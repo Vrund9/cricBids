@@ -32,7 +32,7 @@ export interface PlanInfo {
   purchases: { extraTeams: number; themeUnlocked: boolean; auctionFeePaid: boolean; randomUnlocked: boolean }
   sequence: number
   pricing: Pricing
-  billingMode: 'demo' | 'disabled'
+  billingMode: 'demo' | 'disabled' | 'razorpay'
 }
 
 export interface User {

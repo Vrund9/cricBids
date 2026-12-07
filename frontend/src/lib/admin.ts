@@ -99,13 +99,13 @@ export interface AdminOverview {
   recentUsers: { id: string; name: string; email: string; avatarUrl: string | null; createdAt: string; google: boolean }[]
   recentPayments: AdminPayment[]
   live: LiveTournament[]
-  billingMode: 'demo' | 'disabled'
+  billingMode: 'demo' | 'disabled' | 'razorpay'
 }
 
 export interface PlatformSettings {
   signupsEnabled: boolean
   announcement: { text: string; tone: 'info' | 'success' | 'warning' } | null
-  billingMode: 'auto' | 'demo' | 'disabled'
+  billingMode: 'auto' | 'demo' | 'disabled' | 'razorpay'
   freeMaxTeams: number
   freeMaxPlayers: number
   proMaxTeams: number
