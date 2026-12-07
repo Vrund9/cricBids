@@ -10,6 +10,7 @@ import { api } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
 import { cn } from '@/lib/cn'
 import { uiFlags } from '@/lib/flags'
+import { CheckoutCancelled, payWithRazorpay, type RazorpayCheckout } from '@/lib/razorpay'
 
 interface Preset {
   teams?: boolean
@@ -114,13 +115,20 @@ export function UpgradeProvider({ children }: { children: React.ReactNode }) {
   const buy = async () => {
     setBusy(true)
     try {
-      const r = await api<{ receipt: { rewardPoints: number; total: number } }>(`/billing/tournaments/${t.id}/checkout`, { body: pro ? { pro: true, usePoints } : { extraTeams, theme, randomAuction: random, auctionFee: fee, usePoints } })
+      type Paid = { receipt: { rewardPoints: number; total: number } }
+      let r = await api<Paid | { checkout: RazorpayCheckout }>(`/billing/tournaments/${t.id}/checkout`, { body: pro ? { pro: true, usePoints } : { extraTeams, theme, randomAuction: random, auctionFee: fee, usePoints } })
+      // Razorpay billing: pay in Checkout, then the API verifies the signature and unlocks.
+      if ('checkout' in r) {
+        const paid = await payWithRazorpay(r.checkout, (msg) => toast.error(msg))
+        r = await api<Paid>('/billing/razorpay/verify', { body: { orderId: paid.razorpay_order_id, paymentId: paid.razorpay_payment_id, signature: paid.razorpay_signature } })
+      }
       if (user) setUser({ ...user, rewardPoints: r.receipt.rewardPoints })
       await reload()
       toast.success(pro ? `${t.name} is now Pro 🎉` : `Unlocked for ${t.name} 🎉`)
       setOpen(false)
     } catch (e) {
-      toast.error((e as Error).message)
+      if (e instanceof CheckoutCancelled) toast.message('Payment cancelled — nothing was charged')
+      else toast.error((e as Error).message)
     } finally {
       setBusy(false)
     }
@@ -205,6 +213,7 @@ export function UpgradeProvider({ children }: { children: React.ReactNode }) {
             </Card>
             <p className="text-center text-xs text-ink-400">
               {demo ? 'Demo billing is on: payment is skipped and add-ons activate instantly. ' : ''}
+              {info.billingMode === 'razorpay' ? 'Secure payment by Razorpay: UPI, cards, netbanking or wallets. ' : ''}
               Have a plan code? Enter it in <Link href="/account/plan" className="font-semibold text-ink-200 hover:text-white">Plan activation</Link>. · <Link href="/plans" className="font-semibold text-ink-200 hover:text-white">See pricing</Link>
             </p>
           </div>

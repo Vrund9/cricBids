@@ -16,7 +16,7 @@ import { SnapshotService } from './auction/snapshot.service'
 import { AuctionGateway } from './auction/auction.gateway'
 import { PublicController } from './public/public.controller'
 import { UPLOAD_DIR, UploadsController } from './uploads/uploads'
-import { BillingController } from './billing/billing.controller'
+import { BillingController, BillingService, RazorpayWebhookController } from './billing/billing.controller'
 import { AdminController, ConfigController } from './admin/admin.controller'
 import { AdminService } from './admin/admin.service'
 import { AdminFeedbackController, FeedbackController, FeedbackService } from './feedback/feedback'
@@ -49,7 +49,7 @@ class HealthController {
     RealtimeModule,
     AuthModule,
   ],
-  controllers: [HealthController, TournamentsController, AuctionController, PublicController, UploadsController, BillingController, AdminController, ConfigController, FeedbackController, AdminFeedbackController, AdminPlanCodesController],
+  controllers: [HealthController, TournamentsController, AuctionController, PublicController, UploadsController, BillingController, RazorpayWebhookController, AdminController, ConfigController, FeedbackController, AdminFeedbackController, AdminPlanCodesController],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     TournamentsService,
@@ -60,6 +60,7 @@ class HealthController {
     AuctionGateway,
     AdminService,
     FeedbackService,
+    BillingService,
   ],
 })
 export class AppModule {}

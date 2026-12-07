@@ -179,10 +179,40 @@ model Payment {
   pointsUsed   Int           @default(0)
   /// Units bought, e.g. number of extra teams
   quantity     Int           @default(1)
+  /// Gateway payment id (e.g. Razorpay pay_…) for GATEWAY rows, for refunds and support
+  gatewayRef   String?
   createdAt    DateTime      @default(now())
 
   @@index([userId])
   @@index([createdAt])
+}
+
+enum PaymentOrderStatus {
+  CREATED
+  PAID
+}
+
+/// A Razorpay checkout in progress. Payment rows are written only once it is paid,
+/// so revenue figures never include abandoned checkouts.
+model PaymentOrder {
+  id                String             @id @default(cuid())
+  userId            String
+  tournamentId      String
+  /// Razorpay order id (order_…)
+  gatewayOrderId    String             @unique
+  /// Razorpay payment id (pay_…), set when paid
+  gatewayPaymentId  String?
+  status            PaymentOrderStatus @default(CREATED)
+  /// Whole rupees to collect, after any reward discount
+  amount            Int
+  discountPct       Int                @default(0)
+  pointsUsed        Int                @default(0)
+  /// What is being bought: [{ kind, quantity, amount, label }] at list price
+  lines             Json
+  createdAt         DateTime           @default(now())
+  paidAt            DateTime?
+
+  @@index([userId])
 }
 
 /// Platform-wide settings editable from the admin panel (key → JSON value).

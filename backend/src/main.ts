@@ -8,7 +8,8 @@ import { AppModule } from './app.module'
 import { allowedOrigins } from './common/origins'
 
 async function bootstrap() {
-  const app = await NestFactory.create<NestExpressApplication>(AppModule)
+  // rawBody: the Razorpay webhook signature is checked against the exact bytes received.
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, { rawBody: true })
   app.set('trust proxy', 1)
   // Images are embedded by the web app on another origin, so allow cross-origin reads.
   app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }))
