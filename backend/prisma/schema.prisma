@@ -238,6 +238,8 @@ model Tournament {
   randomUnlocked  Boolean          @default(false)
   /// Look of the public screens: { preset, accent?, hideBranding? }
   theme           Json?
+  /// Which columns the organiser's player list shows and which details the big screen shows (see common/display.ts)
+  displaySettings Json?
 
   // Auction rules — answered in the setup wizard
   teamPurse          Int         @default(100000)

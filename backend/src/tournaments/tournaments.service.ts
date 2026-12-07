@@ -1,6 +1,7 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common'
 import { PrismaService } from '../prisma/prisma.service'
 import { RealtimeService } from '../realtime/realtime.service'
+import { displayOf, mergeDisplay, type DisplaySettings } from '../common/display'
 import { DEFAULT_INCREMENTS, maxBidFor } from '../common/auction-rules'
 import { DEFAULT_REG_FIELDS, fieldsFor, sanitizeFields } from '../common/registration'
 import { cleanCategoryList, randomToken, slugify } from '../common/util'
@@ -153,6 +154,7 @@ export class TournamentsService {
       ...t,
       registrationFields: fieldsFor(t),
       planInfo: plan,
+      display: displayOf(t.displaySettings),
       teams: teams.map(({ _count, owners, ...team }) => ({
         ...team,
         owners: owners.map(({ user, ...o }) => ({ ...o, email: user.email, name: user.name, pendingFirstLogin: user.mustChangePassword })),
@@ -171,6 +173,15 @@ export class TournamentsService {
       },
       categories: categories.filter((c) => c.category).map((c) => ({ name: c.category!, count: c._count })),
     }
+  }
+
+  /** Player-list columns and big-screen details. Allowed at any time, even after the auction; screens update live. */
+  async setDisplay(id: string, userId: string, patch: Partial<Record<keyof DisplaySettings, unknown>>) {
+    const t = await this.owned(id, userId)
+    const display = mergeDisplay(t.displaySettings, patch)
+    await this.prisma.tournament.update({ where: { id }, data: { displaySettings: display as any } })
+    this.realtime.stateChanged(id)
+    return display
   }
 
   async update(id: string, userId: string, dto: UpdateTournamentDto) {

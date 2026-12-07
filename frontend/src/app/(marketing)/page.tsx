@@ -261,7 +261,7 @@ export default function Home() {
                 <h3 className="mt-4 font-display text-2xl font-semibold">Big-screen mode replaces the PPT</h3>
                 <p className="mt-2 text-ink-300">Player photo, role, base price, live bid, leading team, countdown and a SOLD stamp — designed to be read from the back of the hall.</p>
                 <div className="mt-6 grid grid-cols-3 gap-2 text-center text-xs text-ink-300">
-                  {['Player card', 'Team purses', 'Recent sales'].map((t) => (
+                  {['Player card', 'Team purses', 'Recent buys'].map((t) => (
                     <div key={t} className="rounded-xl border border-white/5 bg-white/[0.03] px-2 py-6">{t}</div>
                   ))}
                 </div>

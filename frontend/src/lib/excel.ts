@@ -35,6 +35,12 @@ const IGNORE = ['', 'timestamp', 'sr no', 'sr', 's no', 'serial', 'serial no', '
 
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
 
+/**
+ * Ratings like "Bat skills", "Bowling rating" or "Fielding score": always their own column, never a
+ * player field — "skill" alone means role, and a column of 5–10 scores would otherwise look like ages.
+ */
+const isStatHeader = (n: string) => n.includes(' ') && /\b(skills?|ratings?|scores?|stats?|points?)\b/.test(n)
+
 /** How a column was matched, so the import screen can say how sure it is. */
 export type MatchHow = 'exact' | 'similar' | 'content' | 'remembered' | 'none'
 
@@ -128,7 +134,7 @@ export function autoMap(headers: string[], rows: Record<string, unknown>[] = [])
 
   const scores: { header: string; key: FieldKey; score: number }[] = []
   for (const h of headers) {
-    if (mapping[h]) continue
+    if (mapping[h] || isStatHeader(norm(h))) continue
     const n = norm(h)
     for (const [key, syns] of Object.entries(SYNONYMS) as [FieldKey, string[]][]) {
       const score = Math.max(...syns.map((syn) => headerScore(n, syn)))
@@ -147,6 +153,11 @@ export function autoMap(headers: string[], rows: Record<string, unknown>[] = [])
     if (mapping[h]) continue
     if (IGNORE.includes(norm(h))) {
       mapping[h] = 'ignore'
+      how[h] = 'exact'
+      continue
+    }
+    if (isStatHeader(norm(h))) {
+      mapping[h] = 'extra'
       how[h] = 'exact'
       continue
     }

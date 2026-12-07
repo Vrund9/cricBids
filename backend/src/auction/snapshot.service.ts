@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common'
 import { PrismaService } from '../prisma/prisma.service'
 import { basePriceFor, maxBidFor, nextBidAmount, parseIncrements } from '../common/auction-rules'
 import { planInfo, PLAN_OWNER_SELECT, publicTheme } from '../common/plans'
+import { displayOf, screenDetails } from '../common/display'
 
 /** Fields that are safe to show on a public screen — never phone, email or custom answers. */
 export const PUBLIC_PLAYER_SELECT = {
@@ -42,7 +43,8 @@ export class SnapshotService {
       this.prisma.team.findMany({ where: { tournamentId }, orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }] }),
       this.prisma.player.findMany({ where: { tournamentId, status: 'SOLD' }, select: PUBLIC_PLAYER_SELECT, orderBy: { soldAt: 'desc' } }),
       this.prisma.player.groupBy({ by: ['status'], where: { tournamentId, approved: true }, _count: true }),
-      state?.currentPlayerId ? this.prisma.player.findUnique({ where: { id: state.currentPlayerId }, select: PUBLIC_PLAYER_SELECT }) : null,
+      // `extra` is read only to pick out the details the organiser chose to show; it never leaves this method.
+      state?.currentPlayerId ? this.prisma.player.findUnique({ where: { id: state.currentPlayerId }, select: { ...PUBLIC_PLAYER_SELECT, extra: true } }) : null,
       state?.currentPlayerId
         ? this.prisma.bid.findMany({
             where: { playerId: state.currentPlayerId, round: state.round },
@@ -100,7 +102,7 @@ export class SnapshotService {
       round: state?.round ?? 0,
       current: current
         ? {
-            player: current,
+            player: (({ extra: _extra, ...p }) => ({ ...p, details: screenDetails(current, displayOf(t.displaySettings).screenFields) }))(current),
             basePrice: base,
             currentBid: state!.currentBid,
             leadingTeamId: state!.leadingTeamId,

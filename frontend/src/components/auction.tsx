@@ -6,7 +6,8 @@ import { Gavel, Maximize2, Minimize2, Smartphone, Wifi, WifiOff } from 'lucide-r
 import { AnimatedNumber, Avatar, Badge } from './ui'
 import { money, moneyShort, roleMeta, tintText } from '@/lib/format'
 import { useCountdown, type ConnState } from '@/lib/live'
-import type { AuctionEvent, PublicPlayer, Snapshot, SnapshotTeam } from '@/lib/types'
+import type { AuctionEvent, PublicPlayer, ScreenDetail, Snapshot, SnapshotTeam } from '@/lib/types'
+import { asScore } from '@/lib/display'
 import { cn } from '@/lib/cn'
 
 export function ConnIndicator({ conn, viewers }: { conn: ConnState; viewers?: number }) {
@@ -39,7 +40,13 @@ export function LiveDot({ label = 'LIVE', color = '#ff4d6d' }: { label?: string;
 export function PlayerSpotlight({ player, basePrice, currency, size = 'lg', big, onToggleBig }: { player: PublicPlayer; basePrice: number; currency: string; size?: 'md' | 'lg' | 'xl'; big?: boolean; onToggleBig?: () => void }) {
   const rm = roleMeta(player.role)
   const px = size === 'xl' ? (big ? 380 : 230) : size === 'lg' ? 180 : 112
-  const facts = [player.battingStyle, player.bowlingStyle && player.bowlingStyle !== 'Does not bowl' ? player.bowlingStyle : null, player.age ? `${player.age} yrs` : null, player.city].filter(Boolean) as string[]
+  // The organiser's chosen details; older snapshots without them fall back to the usual facts.
+  const details = player.details ?? ([
+    player.battingStyle && { key: 'battingStyle', label: 'Batting', value: player.battingStyle },
+    player.bowlingStyle && player.bowlingStyle !== 'Does not bowl' && { key: 'bowlingStyle', label: 'Bowling', value: player.bowlingStyle },
+    player.age && { key: 'age', label: 'Age', value: `${player.age} yrs` },
+    player.city && { key: 'city', label: 'City', value: player.city },
+  ].filter(Boolean) as ScreenDetail[])
   return (
     <motion.div key={player.id} initial={{ opacity: 0, y: 24, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ type: 'spring', stiffness: 160, damping: 20 }} className={cn('relative flex gap-6', size === 'xl' ? 'flex-col items-center text-center lg:flex-row lg:items-end lg:text-left' : 'flex-col items-center text-center sm:flex-row sm:items-end sm:text-left')}>
       <div className="group relative shrink-0">
@@ -55,7 +62,17 @@ export function PlayerSpotlight({ player, basePrice, currency, size = 'lg', big,
             {big ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
           </button>
         )}
-        <span className="absolute -bottom-3 left-1/2 -translate-x-1/2 rounded-full border border-white/10 bg-ink-900 px-3 py-1 font-mono text-xs text-ink-200">#{player.serial}</span>
+        {/* Player number, big enough to read from the back of the hall: it's how auctioneers call players. */}
+        <span
+          className={cn(
+            'absolute -left-3 -top-3 flex items-baseline rounded-2xl border-2 border-ink-950 bg-lime-bright font-display font-black leading-none text-on-accent shadow-xl tabular',
+            size === 'xl' ? 'px-4 py-2 text-5xl' : size === 'lg' ? 'px-3 py-1.5 text-4xl' : 'px-2.5 py-1 text-2xl',
+          )}
+          aria-label={`Player number ${player.serial}`}
+        >
+          <span className={cn('mr-0.5 opacity-60', size === 'xl' ? 'text-3xl' : size === 'lg' ? 'text-2xl' : 'text-base')}>#</span>
+          {player.serial}
+        </span>
       </div>
       <div className="min-w-0 pb-2">
         <div className={cn('flex flex-wrap items-center gap-2', size === 'xl' ? 'justify-center lg:justify-start' : 'justify-center sm:justify-start')}>
@@ -63,10 +80,44 @@ export function PlayerSpotlight({ player, basePrice, currency, size = 'lg', big,
           {player.category && <Badge color="#ffb020">Cat {player.category}</Badge>}
         </div>
         <h2 className={cn('mt-3 font-display font-extrabold leading-[0.95]', size === 'xl' ? 'text-5xl sm:text-6xl xl:text-7xl' : size === 'lg' ? 'text-4xl sm:text-5xl' : 'line-clamp-2 text-3xl')}>{player.name}</h2>
-        {facts.length > 0 && <p className={cn('mt-3 text-ink-300', size === 'xl' ? 'text-lg' : size === 'md' ? 'line-clamp-2 text-sm' : 'text-sm')}>{facts.join(' · ')}</p>}
-        <p className={cn('mt-2 text-ink-400', size === 'xl' ? 'text-base' : 'text-sm')}>Base price <b className="text-ink-100">{money(basePrice, currency)}</b></p>
+        {details.length > 0 && <PlayerDetails details={details} size={size} />}
+        <p className={cn('mt-3 text-ink-400', size === 'xl' ? 'text-base' : 'text-sm')}>Base price <b className="text-ink-100">{money(basePrice, currency)}</b></p>
       </div>
     </motion.div>
+  )
+}
+
+/**
+ * The details the organiser picked for the big screen, as tiles. Scores (e.g. batting skill 8/10)
+ * get a bar; anything else is shown as text.
+ */
+function PlayerDetails({ details, size }: { details: ScreenDetail[]; size: 'md' | 'lg' | 'xl' }) {
+  const xl = size === 'xl'
+  return (
+    // Big screens wrap tiles in a row; smaller cards (control room, phones) use a tidy two-column grid.
+    <ul className={cn('mt-4 gap-2', size === 'md' ? 'grid grid-cols-2' : cn('flex flex-wrap', xl ? 'justify-center lg:justify-start' : 'justify-center sm:justify-start'))}>
+      {details.slice(0, xl ? 10 : 6).map((d) => {
+        const score = asScore(d.value)
+        return (
+          <li key={d.key} className={cn('min-w-0 rounded-xl border border-white/10 bg-white/[0.05] text-left', xl ? 'min-w-[7.5rem] px-3.5 py-2' : size === 'lg' ? 'min-w-[7rem] px-3 py-1.5' : 'px-2.5 py-1.5')}>
+            <p className={cn('truncate font-semibold uppercase tracking-wider text-ink-400', xl ? 'text-[11px]' : 'text-[10px]')}>{d.label}</p>
+            {score ? (
+              <>
+                <p className={cn('font-display font-black tabular', xl ? 'text-2xl' : 'text-lg')}>
+                  {score.n}
+                  <span className="text-xs font-semibold text-ink-400">/{score.max}</span>
+                </p>
+                <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-white/10">
+                  <div className="h-full rounded-full bg-lime-bright" style={{ width: `${(score.n / score.max) * 100}%` }} />
+                </div>
+              </>
+            ) : (
+              <p className={cn('max-w-[16rem] truncate font-semibold text-ink-100', xl ? 'text-base' : 'text-sm')} title={d.value}>{d.value}</p>
+            )}
+          </li>
+        )
+      })}
+    </ul>
   )
 }
 
@@ -128,17 +179,28 @@ export function BidHistory({ snap, limit = 8 }: { snap: Snapshot; limit?: number
   const teams = useMemo(() => new Map(snap.teams.map((t) => [t.id, t])), [snap.teams])
   const bids = snap.current?.bids.slice(0, limit) ?? []
   if (!bids.length) return <p className="py-4 text-center text-sm text-ink-400">No bids yet</p>
+  // Team logo, name and amount large enough to read across a hall; the newest bid is highlighted in the team colour.
   return (
     <ul className="space-y-1.5">
       <AnimatePresence initial={false}>
         {bids.map((b, i) => {
           const t = teams.get(b.teamId)
           return (
-            <motion.li key={b.id} initial={{ opacity: 0, x: -16 }} animate={{ opacity: i === 0 ? 1 : 0.65 - i * 0.05, x: 0 }} exit={{ opacity: 0 }} className="flex items-center gap-3 rounded-xl px-3 py-2" style={i === 0 ? { background: `${t?.color}1f` } : undefined}>
-              <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: t?.color }} />
-              <span className="min-w-0 flex-1 truncate text-sm font-medium">{t?.name ?? 'Team'}</span>
-              {b.source === 'REMOTE' && <Smartphone className="h-3.5 w-3.5 text-ink-400" />}
-              <span className="font-mono text-sm tabular">{money(b.amount, snap.tournament.currency)}</span>
+            <motion.li
+              key={b.id}
+              initial={{ opacity: 0, x: -16 }}
+              animate={{ opacity: i === 0 ? 1 : Math.max(0.45, 0.85 - i * 0.08), x: 0 }}
+              exit={{ opacity: 0 }}
+              className={cn('flex items-center gap-3 rounded-xl px-2.5', i === 0 ? 'border-2 py-2' : 'border border-transparent py-1.5')}
+              style={i === 0 ? { background: `${t?.color}26`, borderColor: `${t?.color}88` } : undefined}
+            >
+              <Avatar src={t?.logoUrl} name={t?.shortName ?? '?'} size={i === 0 ? 40 : 32} rounded="xl" color={t?.color} />
+              <div className="min-w-0 flex-1">
+                <p className={cn('truncate font-bold', i === 0 ? 'text-base' : 'text-sm')}>{t?.name ?? 'Team'}</p>
+                {i === 0 && <p className="text-[11px] font-semibold uppercase tracking-wider" style={{ color: t?.color && tintText(t.color) }}>Leading</p>}
+              </div>
+              {b.source === 'REMOTE' && <Smartphone className="h-4 w-4 shrink-0 text-ink-400" aria-label="Bid from phone" />}
+              <span className={cn('font-display font-black tabular', i === 0 ? 'text-xl' : 'text-base text-ink-200')}>{money(b.amount, snap.tournament.currency)}</span>
             </motion.li>
           )
         })}
@@ -219,7 +281,7 @@ export function PurseBoard({ snap, highlightId, className, teamHref }: { snap: S
 export function RecentSales({ snap, limit = 6 }: { snap: Snapshot; limit?: number }) {
   const teams = useMemo(() => new Map(snap.teams.map((t) => [t.id, t])), [snap.teams])
   const sales = snap.sold.slice(0, limit)
-  if (!sales.length) return <p className="py-4 text-center text-sm text-ink-400">No sales yet</p>
+  if (!sales.length) return <p className="py-4 text-center text-sm text-ink-400">No buys yet</p>
   return (
     <ul className="space-y-2">
       <AnimatePresence initial={false}>
@@ -230,7 +292,10 @@ export function RecentSales({ snap, limit = 6 }: { snap: Snapshot; limit?: numbe
               <Avatar src={p.photoUrl} name={p.name} size={32} />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium">{p.name}</p>
-                <p className="truncate text-[11px]" style={{ color: t?.color && tintText(t.color) }}>{t?.name}</p>
+                <p className="flex items-center gap-1.5 truncate text-xs font-semibold" style={{ color: t?.color && tintText(t.color) }}>
+                  <Avatar src={t?.logoUrl} name={t?.shortName ?? '?'} size={16} rounded="xl" color={t?.color} />
+                  <span className="truncate">{t?.name}</span>
+                </p>
               </div>
               <span className="font-mono text-sm font-semibold text-gold">{moneyShort(p.soldPrice, snap.tournament.currency)}</span>
             </motion.li>
