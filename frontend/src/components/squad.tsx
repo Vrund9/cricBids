@@ -6,6 +6,9 @@ import { AlertTriangle, CheckCircle2, Shuffle } from 'lucide-react'
 import { Avatar, Button } from './ui'
 import { moneyShort, roleMeta, tintText } from '@/lib/format'
 import type { Player } from '@/lib/types'
+
+/** The player fields the squad tools need — owners get players without contact details, so nothing more is required. */
+export type SquadPlayer = Pick<Player, 'id' | 'name' | 'role' | 'photoUrl' | 'soldPrice' | 'retained'>
 import { cn } from '@/lib/cn'
 
 export const ROLES = ['Wicket-keeper', 'Batsman', 'All-rounder', 'Bowler'] as const
@@ -45,7 +48,7 @@ export interface RoleNeed {
 }
 
 /** How far the squad is from a balanced one, biggest gaps first. A missing keeper is always top. */
-export function squadNeeds(squad: Player[], maxSquad: number): RoleNeed[] {
+export function squadNeeds(squad: SquadPlayer[], maxSquad: number): RoleNeed[] {
   const targets = roleTargets(maxSquad)
   return ROLES.map((role) => {
     const have = squad.filter((p) => normRole(p.role) === role).length
@@ -85,8 +88,8 @@ export function RoleBalance({ needs }: { needs: RoleNeed[] }) {
 // ───────────────────────── Field view ─────────────────────────
 
 interface XI {
-  rows: { role: Role; players: Player[] }[]
-  bench: Player[]
+  rows: { role: Role; players: SquadPlayer[] }[]
+  bench: SquadPlayer[]
   captainId?: string
   viceId?: string
 }
@@ -105,15 +108,15 @@ function shuffled<T>(list: T[]) {
  * all-rounders and bowlers fill a balanced side. With `random`, everyone except the keeper is
  * drawn in a random order (and placed randomly within their row) so each shuffle sets a new field.
  */
-function pickXI(squad: Player[], random: boolean): XI {
+function pickXI(squad: SquadPlayer[], random: boolean): XI {
   const byPrice = [...squad].sort((a, b) => (b.soldPrice ?? 0) - (a.soldPrice ?? 0))
   const keeper = byPrice.find((p) => normRole(p.role) === 'Wicket-keeper')
-  const rest = (random ? shuffled : (x: Player[]) => x)(byPrice.filter((p) => p !== keeper))
+  const rest = (random ? shuffled : (x: SquadPlayer[]) => x)(byPrice.filter((p) => p !== keeper))
   const size = Math.min(11, squad.length)
   const want = roleTargets(11)
-  const picked = new Set<Player>(keeper ? [keeper] : [])
+  const picked = new Set<SquadPlayer>(keeper ? [keeper] : [])
   // Spare keepers play as batters.
-  const asRole = (p: Player): Role => (normRole(p.role) === 'Wicket-keeper' ? 'Batsman' : normRole(p.role))
+  const asRole = (p: SquadPlayer): Role => (normRole(p.role) === 'Wicket-keeper' ? 'Batsman' : normRole(p.role))
   for (const role of ['Batsman', 'All-rounder', 'Bowler'] as Role[]) {
     for (const p of rest.filter((x) => asRole(x) === role).slice(0, want[role])) if (picked.size < size) picked.add(p)
   }
@@ -135,7 +138,7 @@ function pickXI(squad: Player[], random: boolean): XI {
 
 const ON_FIELD = '#ffffff'
 
-function FieldPlayer({ p, color, currency, tag }: { p: Player; color: string; currency: string; tag?: 'C' | 'VC' }) {
+function FieldPlayer({ p, color, currency, tag }: { p: SquadPlayer; color: string; currency: string; tag?: 'C' | 'VC' }) {
   return (
     <motion.div layout initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} transition={{ type: 'spring', stiffness: 260, damping: 22 }} className="flex w-[76px] flex-col items-center sm:w-[104px]">
       <div className="relative">
@@ -158,7 +161,7 @@ function FieldPlayer({ p, color, currency, tag }: { p: Player; color: string; cu
 }
 
 /** The squad laid out on a cricket field, keeper at the top and bowlers at the bottom. */
-export function FieldView({ squad, color, currency, maxSquad }: { squad: Player[]; color: string; currency: string; maxSquad: number }) {
+export function FieldView({ squad, color, currency, maxSquad }: { squad: SquadPlayer[]; color: string; currency: string; maxSquad: number }) {
   const [seed, setSeed] = useState(0)
   const xi = useMemo(() => pickXI(squad, seed > 0), [squad, seed])
   const count = xi.rows.reduce((a, r) => a + r.players.length, 0)

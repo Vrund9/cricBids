@@ -139,7 +139,10 @@ export class TournamentsService {
       this.prisma.team.findMany({
         where: { tournamentId: id },
         orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
-        include: { _count: { select: { players: true } } },
+        include: {
+          _count: { select: { players: true } },
+          owners: { orderBy: { createdAt: 'asc' }, select: { id: true, createdAt: true, user: { select: { email: true, name: true, mustChangePassword: true } } } },
+        },
       }),
       this.prisma.player.groupBy({ by: ['status', 'approved', 'source'], where: { tournamentId: id }, _count: true }),
       this.prisma.player.groupBy({ by: ['category'], where: { tournamentId: id }, _count: true }),
@@ -150,8 +153,9 @@ export class TournamentsService {
       ...t,
       registrationFields: fieldsFor(t),
       planInfo: plan,
-      teams: teams.map(({ _count, ...team }) => ({
+      teams: teams.map(({ _count, owners, ...team }) => ({
         ...team,
+        owners: owners.map(({ user, ...o }) => ({ ...o, email: user.email, name: user.name, pendingFirstLogin: user.mustChangePassword })),
         squadSize: _count.players,
         maxBid: maxBidFor(team.purse, _count.players, t),
       })),
