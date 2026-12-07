@@ -5,6 +5,7 @@
 // Re-running replaces only tournaments with these exact names; the user's other data is untouched.
 //
 // `npm run seed:bulk -- you@example.com --chit` adds only the two live chit-mode auctions.
+// `npm run seed:bulk -- you@example.com --starter` adds three smaller ones: DRAFT, LIVE and COMPLETED.
 import 'dotenv/config'
 import { randomBytes } from 'crypto'
 import { PrismaPg } from '@prisma/adapter-pg'
@@ -73,6 +74,13 @@ const PLANS: Plan[] = [
 const CHIT_PLANS: Plan[] = [
   { name: 'Bhavnagar Chit Premier League', players: 120, status: 'LIVE', progress: 0.35, venue: 'Bhavnagar', preset: 'saffron', chit: true },
   { name: 'Jamnagar Gully Chit Cup', players: 80, status: 'LIVE', progress: 0.15, venue: 'Jamnagar', preset: 'ocean', chit: true },
+]
+
+// One auction per state an organiser can hold at once (only one may be LIVE).
+const STARTER_PLANS: Plan[] = [
+  { name: 'Monsoon Premier League', players: 40, status: 'DRAFT', venue: 'Ahmedabad', preset: 'violet' },
+  { name: 'Weekend Warriors Cup', players: 80, status: 'LIVE', progress: 0.4, venue: 'Surat', preset: 'ocean' },
+  { name: 'Diwali Super Sixes', players: 60, status: 'COMPLETED', venue: 'Vadodara', preset: 'saffron' },
 ]
 
 function stepFor(amount: number) {
@@ -251,7 +259,7 @@ async function build(ownerId: string, plan: Plan, index: number) {
     }),
     prisma.player.updateMany({ where: { id: { in: [...unsold] } }, data: { status: 'UNSOLD' } }),
     ...teamIds.map((id) => prisma.team.update({ where: { id }, data: { purse: purse.get(id)! } })),
-  ])
+  ], { timeout: 120000 }) // one round trip per write: a remote database (Neon) needs well over the 5s default
   for (let i = 0; i < bids.length; i += 1000) await prisma.bid.createMany({ data: bids.slice(i, i + 1000) })
 
   if (plan.status === 'COMPLETED') {
@@ -292,7 +300,7 @@ async function build(ownerId: string, plan: Plan, index: number) {
 
 async function main() {
   const email = process.argv.slice(2).find((a) => a.includes('@'))?.trim().toLowerCase()
-  const plans = process.argv.includes('--chit') ? CHIT_PLANS : PLANS
+  const plans = process.argv.includes('--chit') ? CHIT_PLANS : process.argv.includes('--starter') ? STARTER_PLANS : PLANS
   if (!email) throw new Error('Usage: npm run seed:bulk -- <email of an existing account>')
   const user = await prisma.user.findUnique({ where: { email } })
   if (!user) throw new Error(`No account with email ${email} — sign up first, then re-run.`)
