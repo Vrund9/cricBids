@@ -31,6 +31,12 @@ export default function Dashboard() {
   const [uploading, setUploading] = useState(false)
   const crop = useImageCrop()
 
+  // Team owners who don't run auctions themselves belong in the owner area.
+  const ownerOnly = (user?.ownerTeams ?? 0) > 0 && !(user?.auctionsCreated ?? 0)
+  useEffect(() => {
+    if (ownerOnly) router.replace('/owner')
+  }, [ownerOnly, router])
+
   useEffect(() => {
     api<TournamentSummary[]>('/tournaments')
       .then(setItems)
@@ -56,7 +62,7 @@ export default function Dashboard() {
     }
   }
 
-  if (!items) return <PageLoader />
+  if (!items || ownerOnly) return <PageLoader />
 
   return (
     <main className="mx-auto max-w-7xl px-4 py-10 sm:px-6">

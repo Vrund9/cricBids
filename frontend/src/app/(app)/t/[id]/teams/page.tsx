@@ -3,15 +3,15 @@
 import Link from 'next/link'
 import { useCallback, useEffect, useState } from 'react'
 import { motion } from 'motion/react'
-import { Check, ChevronRight, Copy, ImagePlus, LayoutGrid, Lock, Plus, RefreshCw, Smartphone, Trash2, UserCheck, X } from 'lucide-react'
+import { Check, ChevronRight, Copy, ImagePlus, KeyRound, LayoutGrid, Lock, Plus, RefreshCw, Smartphone, Trash2, UserCheck, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { useTournament } from '@/components/tournament-context'
-import { Avatar, Button, Card, Field, Input, Select, Switch, fadeUp, stagger } from '@/components/ui'
+import { Avatar, Button, Card, Field, Input, Modal, Select, Switch, fadeUp, stagger } from '@/components/ui'
 import { useCopy } from '@/components/share'
 import { api, isPlanLimit, SITE_URL, uploadImage } from '@/lib/api'
 import { useImageCrop } from '@/components/image-crop'
 import { money, moneyShort } from '@/lib/format'
-import type { Player, Team, Tournament } from '@/lib/types'
+import type { Player, Team, TeamOwnerLogin, Tournament } from '@/lib/types'
 import { useConfirm } from '@/components/confirm'
 
 const PALETTE = ['#3B82F6', '#EF4444', '#F59E0B', '#10B981', '#8B5CF6', '#EC4899', '#06B6D4', '#F97316', '#84CC16', '#6366F1', '#14B8A6', '#E11D48', '#A855F7', '#0EA5E9', '#22C55E', '#EAB308']
@@ -54,6 +54,7 @@ export default function TeamsPage() {
                   <div className="border-x border-white/5 p-3"><dt className="text-ink-400">Spent</dt><dd className="mt-0.5 font-display text-lg font-bold text-gold">{moneyShort(t.teamPurse - team.purse, t.currency)}</dd></div>
                   <div className="p-3"><dt className="text-ink-400">Left</dt><dd className="mt-0.5 font-display text-lg font-bold">{moneyShort(team.purse, t.currency)}</dd></div>
                 </dl>
+                <div className="border-t border-white/5 p-4"><OwnerAccess team={team} tournamentId={t.id} tournamentName={t.name} onChange={reload} /></div>
                 <SquadLink tournamentId={t.id} teamId={team.id} label="Squad, analysis & field view" />
               </Card>
             </motion.div>
@@ -110,6 +111,7 @@ export default function TeamsPage() {
           {t.teams.map((team) => (
             <motion.div key={team.id} variants={fadeUp} className="h-full">
               <TeamCard team={team} tournamentId={t.id} currency={t.currency} started={started} remote={t.remoteBidding} onChange={reload}>
+                <OwnerAccess team={team} tournamentId={t.id} tournamentName={t.name} onChange={reload} />
                 {!started && <Retained team={team} t={t} players={players} onChange={refresh} />}
               </TeamCard>
             </motion.div>
@@ -330,5 +332,117 @@ function Retained({ team, t, players, onChange }: { team: Team; t: Tournament; p
         </div>
       )}
     </div>
+  )
+}
+
+/** Login details the organiser passes on to a new team owner — shown once, right after creating or resetting. */
+interface Credentials {
+  email: string
+  password: string
+}
+
+/**
+ * Team owners who can sign in to see this team's squad and analysis, the player list and their own
+ * shortlist. The organiser creates the login and passes the temporary password on; the owner picks
+ * their own password the first time they sign in.
+ */
+function OwnerAccess({ team, tournamentId, tournamentName, onChange }: { team: Team; tournamentId: string; tournamentName: string; onChange: () => Promise<void> }) {
+  const [form, setForm] = useState({ email: '', name: '' })
+  const [busy, setBusy] = useState(false)
+  const [creds, setCreds] = useState<Credentials | null>(null)
+  const confirm = useConfirm()
+  const owners = team.owners ?? []
+  const base = `/tournaments/${tournamentId}/teams/${team.id}/owners`
+
+  const create = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setBusy(true)
+    try {
+      const r = await api<{ credentials: Credentials | null; existingAccount: boolean }>(base, { body: { email: form.email.trim().toLowerCase(), name: form.name.trim() || undefined } })
+      if (r.credentials) setCreds(r.credentials)
+      else toast.success(`${form.email.trim()} already has a BidWicket account — they can now see ${team.name} when they log in.`)
+      setForm({ email: '', name: '' })
+      await onChange()
+    } catch (err) {
+      toast.error((err as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+  const reset = async (o: TeamOwnerLogin) => {
+    if (!(await confirm({ title: `New temporary password for ${o.name}?`, message: 'The old one stops working straight away.', confirmLabel: 'Create new password' }))) return
+    try {
+      setCreds((await api<{ credentials: Credentials }>(`${base}/${o.id}/reset-password`, { method: 'POST' })).credentials)
+    } catch (err) {
+      toast.error((err as Error).message)
+    }
+  }
+  const remove = async (o: TeamOwnerLogin) => {
+    if (!(await confirm({ title: `Remove ${o.name}?`, message: `They’ll lose access to ${team.name}. Their login stays, and the team’s shortlist is kept.`, confirmLabel: 'Remove owner', danger: true }))) return
+    try {
+      await api(`${base}/${o.id}`, { method: 'DELETE' })
+      await onChange()
+    } catch (err) {
+      toast.error((err as Error).message)
+    }
+  }
+
+  return (
+    <div className="rounded-xl border border-white/10 bg-white/[0.02] p-3">
+      <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink-200"><KeyRound className="h-3.5 w-3.5 text-lime-glow" /> Owner login {owners.length > 0 && `(${owners.length})`}</p>
+      {owners.length > 0 && (
+        <ul className="mt-2 space-y-1.5">
+          {owners.map((o) => (
+            <li key={o.id} className="flex items-center gap-2 text-sm">
+              <span className="min-w-0 flex-1 truncate" title={o.email}>{o.name} <span className="text-xs text-ink-400">{o.email}</span></span>
+              {o.pendingFirstLogin ? (
+                <button className="shrink-0 rounded-full bg-gold/15 px-2 py-0.5 text-[10px] font-bold text-gold hover:bg-gold/25" onClick={() => reset(o)} title="They haven’t set their own password yet — create a new temporary one">
+                  Not logged in · reset
+                </button>
+              ) : (
+                <span className="shrink-0 rounded-full bg-lime-glow/15 px-2 py-0.5 text-[10px] font-bold text-lime-glow">Active</span>
+              )}
+              <button className="rounded p-1 text-ink-400 hover:bg-white/5 hover:text-rose-hot" onClick={() => remove(o)} aria-label={`Remove ${o.email}`}><X className="h-3.5 w-3.5" /></button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <form className="mt-2 space-y-2" onSubmit={create}>
+        <div className="grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] gap-2">
+          <Input type="email" required className="h-9 text-xs" placeholder="owner@email.com" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} aria-label={`Owner email for ${team.name}`} />
+          <Input className="h-9 text-xs" maxLength={80} placeholder={team.ownerName || 'Name (optional)'} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} aria-label="Owner name" />
+        </div>
+        <Button size="sm" type="submit" loading={busy} className="w-full">Create login</Button>
+      </form>
+      <p className="mt-1.5 text-[11px] text-ink-400">They see the squad and analysis, the player list, and their own shortlist.</p>
+      <CredentialsModal creds={creds} teamName={team.name} tournamentName={tournamentName} onClose={() => setCreds(null)} />
+    </div>
+  )
+}
+
+function CredentialsModal({ creds, teamName, tournamentName, onClose }: { creds: Credentials | null; teamName: string; tournamentName: string; onClose: () => void }) {
+  const { copied, copy } = useCopy()
+  const loginUrl = `${typeof window !== 'undefined' ? window.location.origin : SITE_URL}/login`
+  const message = creds
+    ? `🏏 You're the owner of ${teamName} in ${tournamentName} on BidWicket.\n\nLog in: ${loginUrl}\nEmail: ${creds.email}\nTemporary password: ${creds.password}\n\nYou'll choose your own password when you first log in.`
+    : ''
+  return (
+    <Modal open={!!creds} onClose={onClose} title={`Login for ${teamName}`}>
+      {creds && (
+        <div className="space-y-4">
+          <p className="text-sm text-ink-300">Send these to the owner. The password is shown only now — they’ll replace it with their own when they first log in.</p>
+          <dl className="space-y-2 rounded-xl border border-white/10 bg-white/[0.03] p-4 text-sm">
+            <div className="flex justify-between gap-3"><dt className="text-ink-400">Login page</dt><dd className="truncate">{loginUrl}</dd></div>
+            <div className="flex justify-between gap-3"><dt className="text-ink-400">Email</dt><dd className="truncate font-medium">{creds.email}</dd></div>
+            <div className="flex justify-between gap-3"><dt className="text-ink-400">Temporary password</dt><dd className="font-mono text-base font-bold text-lime-glow">{creds.password}</dd></div>
+          </dl>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" onClick={() => copy(message, 'Login details copied')}>{copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />} Copy details</Button>
+            <a className="inline-flex h-10 items-center gap-2 rounded-xl bg-[#25D366]/15 px-4 text-sm font-semibold text-[#25D366] hover:bg-[#25D366]/25" target="_blank" rel="noopener" href={`https://wa.me/?text=${encodeURIComponent(message)}`}>Send on WhatsApp</a>
+            <Button variant="ghost" onClick={onClose} className="ml-auto">Done</Button>
+          </div>
+        </div>
+      )}
+    </Modal>
   )
 }

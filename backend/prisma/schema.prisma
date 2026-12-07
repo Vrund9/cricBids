@@ -76,6 +76,8 @@ model User {
   auctionsCreated Int          @default(0)
   /// Everything unlocked for free — set by redeeming a plan code, cleared when the code is revoked.
   fullAccess      Boolean      @default(false)
+  /// Signed in with a temporary password an organiser created; must choose their own before using the app.
+  mustChangePassword Boolean   @default(false)
   /// Guided tours (by id) this user has finished or skipped, so they don't replay on another device.
   toursSeen       String[]     @default([])
   /// Show each player's sold price on the shareable result images.
@@ -86,6 +88,8 @@ model User {
   payments        Payment[]
   feedback        Feedback[]
   planCode        PlanCode?    @relation("RedeemedCode")
+  /// Teams this account owns (logins created by an organiser)
+  teamOwnerships  TeamOwner[]
 }
 
 /// One-time codes an admin hands out to give an account full access (early customers, exceptions).
@@ -295,8 +299,35 @@ model Team {
   createdAt    DateTime   @default(now())
   players      Player[]
   bids         Bid[]
+  owners       TeamOwner[]
+  shortlist    ShortlistEntry[]
 
   @@index([tournamentId])
+}
+
+/// A team owner's login, created by the organiser. They sign in to see their team, the player list and their shortlist.
+model TeamOwner {
+  id        String   @id @default(cuid())
+  teamId    String
+  team      Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([teamId, userId])
+  @@index([userId])
+}
+
+/// A player a team is targeting at the auction. Shared by that team's owners; the organiser never sees it.
+model ShortlistEntry {
+  id        String   @id @default(cuid())
+  teamId    String
+  team      Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  playerId  String
+  player    Player   @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([teamId, playerId])
 }
 
 model Player {
@@ -330,6 +361,7 @@ model Player {
   createdAt    DateTime     @default(now())
   updatedAt    DateTime     @updatedAt
   bids         Bid[]
+  shortlists   ShortlistEntry[]
 
   @@unique([tournamentId, serial])
   @@index([tournamentId, status])

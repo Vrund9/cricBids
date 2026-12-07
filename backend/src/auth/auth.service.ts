@@ -45,7 +45,14 @@ export class AuthService {
       toursSeen: u.toursSeen,
       posterPrices: u.posterPrices,
       auctionsCreated: u.auctionsCreated,
+      mustChangePassword: u.mustChangePassword,
     }
+  }
+
+  /** The user as the web app sees it, plus how many teams they own (owner-only accounts get the owner area). */
+  private async view(u: User) {
+    const ownerTeams = await this.prisma.teamOwner.count({ where: { userId: u.id } })
+    return { ...this.publicUser(u), ownerTeams }
   }
 
   private async session(u: User) {
@@ -53,7 +60,7 @@ export class AuthService {
     // One active session per account: the new version invalidates every token issued before it.
     const user = await this.prisma.user.update({ where: { id: u.id }, data: { lastLoginAt: new Date(), sessionVersion: { increment: 1 } } })
     const token = await this.jwt.signAsync({ sub: user.id, email: user.email, sv: user.sessionVersion })
-    return { token, user: this.publicUser(user) }
+    return { token, user: await this.view(user) }
   }
 
   private assertSignupsOpen() {
@@ -133,12 +140,12 @@ export class AuthService {
   async me(userId: string) {
     const user = await this.prisma.user.findUnique({ where: { id: userId } })
     if (!user) throw new NotFoundException('User not found')
-    return this.publicUser(user)
+    return this.view(user)
   }
 
   async updateProfile(userId: string, dto: UpdateProfileDto) {
     const user = await this.prisma.user.update({ where: { id: userId }, data: { name: dto.name?.trim(), avatarUrl: dto.avatarUrl, posterPrices: dto.posterPrices } })
-    return this.publicUser(user)
+    return this.view(user)
   }
 
   async markTourSeen(userId: string, tour: string) {
@@ -146,23 +153,24 @@ export class AuthService {
     if (!u) throw new NotFoundException('User not found')
     if (u.toursSeen.includes(tour)) return this.me(userId)
     const user = await this.prisma.user.update({ where: { id: userId }, data: { toursSeen: { push: tour } } })
-    return this.publicUser(user)
+    return this.view(user)
   }
 
   /** "Take the tour" in the account menu: every tour plays again. */
   async resetTours(userId: string) {
     const user = await this.prisma.user.update({ where: { id: userId }, data: { toursSeen: [] } })
-    return this.publicUser(user)
+    return this.view(user)
   }
 
   async changePassword(userId: string, dto: ChangePasswordDto) {
     const user = await this.prisma.user.findUnique({ where: { id: userId } })
     if (!user) throw new NotFoundException('User not found')
-    // Google-only accounts have no password yet and may set one without a current password.
-    if (user.passwordHash && !(await bcrypt.compare(dto.currentPassword ?? '', user.passwordHash))) {
+    // Google-only accounts have no password yet, and owners on an organiser's temporary password
+    // have just signed in with it: both may set one without the current password.
+    if (user.passwordHash && !user.mustChangePassword && !(await bcrypt.compare(dto.currentPassword ?? '', user.passwordHash))) {
       throw new BadRequestException('Current password is incorrect')
     }
-    await this.prisma.user.update({ where: { id: userId }, data: { passwordHash: await bcrypt.hash(dto.newPassword, 12) } })
+    await this.prisma.user.update({ where: { id: userId }, data: { passwordHash: await bcrypt.hash(dto.newPassword, 12), mustChangePassword: false } })
     return { ok: true }
   }
 
@@ -194,7 +202,7 @@ export class AuthService {
     if (!user) throw new BadRequestException('This reset link is invalid or has expired')
     await this.prisma.user.update({
       where: { id: user.id },
-      data: { passwordHash: await bcrypt.hash(dto.password, 12), resetTokenHash: null, resetTokenExp: null },
+      data: { passwordHash: await bcrypt.hash(dto.password, 12), resetTokenHash: null, resetTokenExp: null, mustChangePassword: false },
     })
     return this.session(user)
   }

@@ -54,6 +54,10 @@ export interface User {
   toursSeen?: string[]
   /** Auctions this account has ever created */
   auctionsCreated?: number
+  /** Teams this account owns (a login the organiser created). Owner-only accounts get the owner area. */
+  ownerTeams?: number
+  /** Signed in with an organiser's temporary password: must choose their own first */
+  mustChangePassword?: boolean
   /** Show sold prices on the shareable result images */
   posterPrices?: boolean
 }
@@ -89,6 +93,17 @@ export interface Team {
   sortOrder: number
   squadSize?: number
   maxBid?: number
+  /** Logins that can see this team's owner area (organiser view only) */
+  owners?: TeamOwnerLogin[]
+}
+
+export interface TeamOwnerLogin {
+  id: string
+  email: string
+  name: string
+  createdAt: string
+  /** Still on the temporary password the organiser gave them */
+  pendingFirstLogin: boolean
 }
 
 export interface Player {
@@ -282,4 +297,32 @@ export interface Snapshot {
   sold: PublicPlayer[]
   topBuys: PublicPlayer[]
   lastEvent: AuctionEvent | null
+}
+
+// ───────────── Team owner area ─────────────
+
+/** What a team owner sees of the tournament (no contact details or private links). */
+export type OwnerTournament = Pick<
+  Tournament,
+  'id' | 'name' | 'status' | 'venue' | 'auctionDate' | 'logoUrl' | 'currency' | 'teamPurse' | 'basePrice' | 'categoryBasePrices' | 'minSquad' | 'maxSquad' | 'useCategories' | 'categoryList' | 'playerOrder' | 'liveToken'
+>
+export type OwnerTeam = Pick<Team, 'id' | 'name' | 'shortName' | 'color' | 'logoUrl' | 'ownerName' | 'purse' | 'sortOrder' | 'squadSize' | 'maxBid'>
+export type OwnerPlayer = Pick<
+  Player,
+  'id' | 'serial' | 'name' | 'role' | 'category' | 'battingStyle' | 'bowlingStyle' | 'age' | 'city' | 'photoUrl' | 'basePrice' | 'status' | 'soldTeamId' | 'soldPrice' | 'soldAt' | 'retained' | 'approved'
+>
+
+export interface OwnerView {
+  tournament: OwnerTournament
+  teamId: string
+  teams: OwnerTeam[]
+  players: OwnerPlayer[]
+  /** Player ids, in the order they were shortlisted */
+  shortlist: string[]
+}
+
+export interface OwnedTeamSummary extends Pick<Team, 'id' | 'name' | 'shortName' | 'color' | 'logoUrl' | 'purse'> {
+  squadSize: number
+  shortlisted: number
+  tournament: Pick<Tournament, 'id' | 'name' | 'status' | 'venue' | 'auctionDate' | 'logoUrl' | 'currency' | 'maxSquad'>
 }

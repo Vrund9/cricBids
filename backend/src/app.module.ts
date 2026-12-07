@@ -21,6 +21,7 @@ import { AdminController, ConfigController } from './admin/admin.controller'
 import { AdminService } from './admin/admin.service'
 import { AdminFeedbackController, FeedbackController, FeedbackService } from './feedback/feedback'
 import { AdminPlanCodesController } from './admin/plan-codes'
+import { OwnerController, OwnersService, TeamOwnersController } from './owners/owners'
 
 @Controller('health')
 class HealthController {
@@ -49,7 +50,7 @@ class HealthController {
     RealtimeModule,
     AuthModule,
   ],
-  controllers: [HealthController, TournamentsController, AuctionController, PublicController, UploadsController, BillingController, AdminController, ConfigController, FeedbackController, AdminFeedbackController, AdminPlanCodesController],
+  controllers: [HealthController, TournamentsController, AuctionController, PublicController, UploadsController, BillingController, AdminController, ConfigController, FeedbackController, AdminFeedbackController, AdminPlanCodesController, TeamOwnersController, OwnerController],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     TournamentsService,
@@ -60,6 +61,7 @@ class HealthController {
     AuctionGateway,
     AdminService,
     FeedbackService,
+    OwnersService,
   ],
 })
 export class AppModule {}
