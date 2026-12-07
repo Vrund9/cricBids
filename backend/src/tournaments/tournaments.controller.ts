@@ -4,7 +4,7 @@ import { TournamentsService } from './tournaments.service'
 import { TeamsService } from './teams.service'
 import { PlayersService } from './players.service'
 import {
-  BulkApproveDto, BulkCategoryDto, CreateTournamentDto, ImportPlayersDto, PlayerInputDto, RetainDto, RotateTokenDto,
+  BulkApproveDto, BulkCategoryDto, CreateTournamentDto, DisplaySettingsDto, ImportPlayersDto, PlayerInputDto, RetainDto, RotateTokenDto,
   TeamCountDto, TeamDto, UpdatePlayerDto, UpdateTeamDto, UpdateTournamentDto,
 } from './tournament.dto'
 
@@ -30,6 +30,11 @@ export class TournamentsController {
   @Get(':id')
   detail(@CurrentUser() u: AuthUser, @Param('id') id: string) {
     return this.tournaments.detail(id, u.id)
+  }
+
+  @Put(':id/display')
+  setDisplay(@CurrentUser() u: AuthUser, @Param('id') id: string, @Body() dto: DisplaySettingsDto) {
+    return this.tournaments.setDisplay(id, u.id, dto)
   }
 
   @Patch(':id')

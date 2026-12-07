@@ -246,7 +246,7 @@ export function LiveView({ token, initial, projector: startProjector = false }: 
                 <TeamPurses snap={snap} compact highlightId={snap.current?.leadingTeamId} />
               </Card>
               <Card className="p-5">
-                <h3 className="mb-3 text-xs font-semibold uppercase tracking-[0.2em] text-ink-400">Recent sales</h3>
+                <h3 className="mb-3 text-xs font-semibold uppercase tracking-[0.2em] text-ink-400">Recent buys</h3>
                 <RecentSales snap={snap} />
               </Card>
             </aside>
