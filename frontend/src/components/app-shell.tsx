@@ -4,11 +4,12 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { BadgeIndianRupee, Compass, Info, LayoutGrid, LogOut, Route, Settings, ShieldCheck, TriangleAlert, X } from 'lucide-react'
+import { BadgeIndianRupee, Compass, Info, LayoutGrid, LogOut, Route, Settings, Shield, ShieldCheck, TriangleAlert, X } from 'lucide-react'
 import { Logo } from './brand'
 import { Avatar, PageLoader } from './ui'
 import { resetTours } from './tour'
 import { ThemeToggle } from './theme-toggle'
+import { SetPasswordGate } from './set-password'
 import { useRequireAuth } from '@/lib/auth'
 import { api, setToken } from '@/lib/api'
 
@@ -71,23 +72,35 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }, [])
 
   if (loading || !user) return <PageLoader />
+  // Invited team owners who don't run auctions themselves only get the owner area.
+  const owner = (user.ownerTeams ?? 0) > 0
+  const ownerOnly = owner && !(user.auctionsCreated ?? 0)
 
   return (
     <div className="min-h-dvh">
       <header className="sticky top-0 z-30 border-b border-white/5 bg-ink-900/80 backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6">
-          <Logo href="/dashboard" />
+          <Logo href={ownerOnly ? '/owner' : '/dashboard'} />
           <div className="flex items-center gap-1">
             <ThemeToggle />
-            <Link href="/dashboard" className="hidden items-center gap-2 rounded-xl px-3 py-2 text-sm text-ink-200 hover:bg-white/5 hover:text-white sm:inline-flex">
-              <LayoutGrid className="h-4 w-4" /> Tournaments
-            </Link>
-            <Link href="/how-it-works" className="hidden items-center gap-2 rounded-xl px-3 py-2 text-sm text-ink-200 hover:bg-white/5 hover:text-white md:inline-flex">
-              <Route className="h-4 w-4" /> How it works
-            </Link>
-            <Link href="/plans" className="hidden items-center gap-2 rounded-xl px-3 py-2 text-sm text-ink-200 hover:bg-white/5 hover:text-white md:inline-flex">
-              <BadgeIndianRupee className="h-4 w-4" /> Pricing
-            </Link>
+            {owner && (
+              <Link href="/owner" className="inline-flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-ink-200 hover:bg-white/5 hover:text-white">
+                <Shield className="h-4 w-4" /> <span className="hidden sm:inline">My teams</span>
+              </Link>
+            )}
+            {!ownerOnly && (
+              <>
+                <Link href="/dashboard" className="hidden items-center gap-2 rounded-xl px-3 py-2 text-sm text-ink-200 hover:bg-white/5 hover:text-white sm:inline-flex">
+                  <LayoutGrid className="h-4 w-4" /> Tournaments
+                </Link>
+                <Link href="/how-it-works" className="hidden items-center gap-2 rounded-xl px-3 py-2 text-sm text-ink-200 hover:bg-white/5 hover:text-white md:inline-flex">
+                  <Route className="h-4 w-4" /> How it works
+                </Link>
+                <Link href="/plans" className="hidden items-center gap-2 rounded-xl px-3 py-2 text-sm text-ink-200 hover:bg-white/5 hover:text-white md:inline-flex">
+                  <BadgeIndianRupee className="h-4 w-4" /> Pricing
+                </Link>
+              </>
+            )}
             {user.isAdmin && (
               <Link href="/admin" className="hidden items-center gap-2 rounded-xl px-3 py-2 text-sm text-lime-glow hover:bg-lime-glow/10 sm:inline-flex">
                 <ShieldCheck className="h-4 w-4" /> Admin
@@ -105,13 +118,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     <Link href="/account/theme" onClick={() => setMenu(false)} className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm hover:bg-white/5">
                       <Settings className="h-4 w-4" /> Settings
                     </Link>
-                    <Link href="/how-it-works" onClick={() => setMenu(false)} className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm hover:bg-white/5 md:hidden">
-                      <Route className="h-4 w-4" /> How it works
-                    </Link>
-                    <Link href="/plans" onClick={() => setMenu(false)} className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm hover:bg-white/5 md:hidden">
-                      <BadgeIndianRupee className="h-4 w-4" /> Pricing
-                    </Link>
-                    <button
+                    {!ownerOnly && (
+                      <>
+                        <Link href="/how-it-works" onClick={() => setMenu(false)} className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm hover:bg-white/5 md:hidden">
+                          <Route className="h-4 w-4" /> How it works
+                        </Link>
+                        <Link href="/plans" onClick={() => setMenu(false)} className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm hover:bg-white/5 md:hidden">
+                          <BadgeIndianRupee className="h-4 w-4" /> Pricing
+                        </Link>
+                      </>
+                    )}
+                    {!ownerOnly && <button
                       onClick={() => {
                         setMenu(false)
                         resetTours(user.id, setUser)
@@ -121,7 +138,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm hover:bg-white/5"
                     >
                       <Compass className="h-4 w-4" /> Take the tour
-                    </button>
+                    </button>}
                     {user.isAdmin && (
                       <Link href="/admin" onClick={() => setMenu(false)} className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-lime-glow hover:bg-lime-glow/10">
                         <ShieldCheck className="h-4 w-4" /> Admin panel
@@ -146,7 +163,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </header>
       <AnnouncementBar />
-      {children}
+      {user.mustChangePassword ? <SetPasswordGate /> : children}
     </div>
   )
 }
