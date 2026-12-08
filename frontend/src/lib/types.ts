@@ -341,7 +341,16 @@ export type OwnerTeam = Pick<Team, 'id' | 'name' | 'shortName' | 'color' | 'logo
 export type OwnerPlayer = Pick<
   Player,
   'id' | 'serial' | 'name' | 'role' | 'roleLabel' | 'category' | 'battingStyle' | 'bowlingStyle' | 'age' | 'city' | 'photoUrl' | 'basePrice' | 'status' | 'soldTeamId' | 'soldPrice' | 'soldAt' | 'retained' | 'approved'
->
+> & {
+  /** Everything from the organiser's sheet or form except contact details, labelled as on the big screen */
+  details?: ScreenDetail[]
+}
+
+/** The price range a team plans to buy a shortlisted player in; either end may be open. */
+export interface ShortlistRange {
+  min: number | null
+  max: number | null
+}
 
 export interface OwnerView {
   tournament: OwnerTournament
@@ -350,6 +359,8 @@ export interface OwnerView {
   players: OwnerPlayer[]
   /** Player ids, in the order they were shortlisted */
   shortlist: string[]
+  /** Planned price ranges, by player id (only players with a range set) */
+  ranges: Record<string, ShortlistRange>
 }
 
 export interface OwnedTeamSummary extends Pick<Team, 'id' | 'name' | 'shortName' | 'color' | 'logoUrl' | 'purse'> {

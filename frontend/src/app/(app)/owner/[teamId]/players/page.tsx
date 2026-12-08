@@ -22,9 +22,9 @@ type StatusFilter = (typeof STATUSES)[number]['key']
 const matchesStatus = (p: OwnerPlayer, f: StatusFilter) =>
   f === 'all' || (f === 'available' ? p.status === 'AVAILABLE' || p.status === 'LIVE' : f === 'sold' ? p.status === 'SOLD' : p.status === 'UNSOLD')
 
-/** Every player in the auction, with a star to shortlist the ones this team is targeting. */
+/** Every player in the auction with all the organiser's details, and a star to shortlist the ones this team is targeting. */
 export default function OwnerPlayersPage() {
-  const { view, team, shortlist, toggle } = useOwner()
+  const { view, team, shortlist, toggle, ranges, setRange } = useOwner()
   const [q, setQ] = useState('')
   const [role, setRole] = useState<Role | null>(null)
   const [status, setStatus] = useState<StatusFilter>('all')
@@ -69,7 +69,7 @@ export default function OwnerPlayersPage() {
         {shown.length ? (
           <ul className="divide-y divide-white/5">
             {shown.map((p) => (
-              <PlayerRow key={p.id} p={p} base={basePriceOf(p, t)} currency={t.currency} soldTo={p.soldTeamId ? teams.get(p.soldTeamId) : undefined} mine={p.soldTeamId === team.id} on={shortlist.has(p.id)} onToggle={() => toggle(p)} />
+              <PlayerRow key={p.id} p={p} base={basePriceOf(p, t)} currency={t.currency} soldTo={p.soldTeamId ? teams.get(p.soldTeamId) : undefined} mine={p.soldTeamId === team.id} on={shortlist.has(p.id)} onToggle={() => toggle(p)} range={ranges[p.id]} onRange={(r) => setRange(p, r)} />
             ))}
           </ul>
         ) : (
