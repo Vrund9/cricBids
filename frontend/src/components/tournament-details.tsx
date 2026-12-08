@@ -10,7 +10,7 @@ import { useTournament } from '@/components/tournament-context'
 import { Avatar, Button, Card, Field, Input, Select, Textarea } from '@/components/ui'
 import { api, uploadImage } from '@/lib/api'
 import { useImageCrop } from '@/components/image-crop'
-import { CURRENCIES, moneyShort } from '@/lib/format'
+import { CURRENCIES, currencyName, moneyShort } from '@/lib/format'
 import type { Tournament } from '@/lib/types'
 
 const toLocal = (d?: string | null) => (d ? new Date(new Date(d).getTime() - new Date(d).getTimezoneOffset() * 60000).toISOString().slice(0, 16) : '')
@@ -144,7 +144,7 @@ export function TournamentDetails({ stats: showStats = true }: { stats?: boolean
             <Field label="Auction date"><Input type="datetime-local" required value={form.auctionDate} onChange={(e) => setForm({ ...form, auctionDate: e.target.value })} /></Field>
             <Field label="Currency">
               <Select value={form.currency} onChange={(e) => setForm({ ...form, currency: e.target.value })}>
-                {CURRENCIES.map((c) => <option key={c}>{c}</option>)}
+                {CURRENCIES.map((c) => <option key={c} value={c}>{currencyName(c)}</option>)}
               </Select>
             </Field>
           </div>

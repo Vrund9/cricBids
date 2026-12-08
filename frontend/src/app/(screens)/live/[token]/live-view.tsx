@@ -153,7 +153,7 @@ export function LiveView({ token, initial, projector: startProjector = false }: 
   const parts = screenParts(t.screen)
   const desk = projector || wide
   // Wide screens move the player's extra details into a Player info panel beside the bidding.
-  const extra = desk && snap.current ? splitDetails(snap.current.player.details ?? [], parts.qr) : null
+  const extra = desk && snap.current ? splitDetails(snap.current.player.details ?? []) : null
   const hasInfo = !!extra && (extra.info.length > 0 || extra.links.length > 0)
   const sideColumn = (!!snap.current && parts.bids) || parts.recentBuys || hasInfo
   // Results and squads are long lists, so they scroll; everything else has to fit the screen.
@@ -245,11 +245,11 @@ export function LiveView({ token, initial, projector: startProjector = false }: 
               )}
             </section>
             <aside className={cn(projector ? 'space-y-5' : 'space-y-6', !projector && tab === 'live' && 'hidden lg:block')}>
-              {/* Player info and, when QR codes are on, a Scan panel for links side by side. */}
+              {/* Player info with the player's links: a small Scan square beside it (QR codes), or a Links list below it. */}
               {hasInfo && snap.current && (
-                <div className={cn('grid gap-5', extra!.info.length && extra!.links.length ? 'grid-cols-[minmax(0,1fr)_auto]' : 'grid-cols-1')}>
-                  {extra!.info.length > 0 && <PlayerInfo player={snap.current.player} qr={parts.qr} size={projector ? 'xl' : 'md'} />}
-                  {extra!.links.length > 0 && <PlayerLinks player={snap.current.player} size={projector ? 'xl' : 'md'} />}
+                <div className={cn(parts.qr && extra!.info.length && extra!.links.length ? 'grid grid-cols-[minmax(0,1fr)_auto]' : 'flex flex-col', projector ? 'gap-5' : 'gap-6')}>
+                  <PlayerInfo player={snap.current.player} size={projector ? 'xl' : 'md'} />
+                  <PlayerLinks player={snap.current.player} qr={parts.qr} size={projector ? 'xl' : 'md'} />
                 </div>
               )}
               {snap.current && parts.bids && (

@@ -13,7 +13,7 @@ import { api, uploadImage } from '@/lib/api'
 import { useImageCrop } from '@/components/image-crop'
 import { track } from '@/lib/analytics'
 import { useAuth } from '@/lib/auth'
-import { CURRENCIES, moneyShort } from '@/lib/format'
+import { CURRENCIES, currencyName, moneyShort } from '@/lib/format'
 import { CategoryModePicker, type CategoryChoice } from '@/components/categories'
 import { AuctionModePicker, type AuctionMode } from '@/components/auction-mode'
 import type { TournamentSummary } from '@/lib/types'
@@ -154,9 +154,9 @@ export default function Dashboard() {
               <Input id="date" type="datetime-local" required value={form.auctionDate} onChange={(e) => setForm({ ...form, auctionDate: e.target.value })} />
             </Field>
           </div>
-          <Field label="Currency" htmlFor="cur" hint="Use “PTS” for points-based auctions.">
+          <Field label="Currency" htmlFor="cur" hint="Pick “Points” for a points-based auction. You can change this in Auction rules.">
             <Select id="cur" value={form.currency} onChange={(e) => setForm({ ...form, currency: e.target.value })}>
-              {CURRENCIES.map((c) => <option key={c}>{c}</option>)}
+              {CURRENCIES.map((c) => <option key={c} value={c}>{currencyName(c)}</option>)}
             </Select>
           </Field>
           <Field label="How do players come up?">
