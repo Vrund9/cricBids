@@ -153,7 +153,7 @@ export function LiveView({ token, initial, projector: startProjector = false }: 
   const parts = screenParts(t.screen)
   const desk = projector || wide
   // Wide screens move the player's extra details into a Player info panel beside the bidding.
-  const extra = desk && snap.current ? splitDetails(snap.current.player.details ?? [], parts.qr) : null
+  const extra = desk && snap.current ? splitDetails(snap.current.player.details ?? []) : null
   const hasInfo = !!extra && (extra.info.length > 0 || extra.links.length > 0)
   const sideColumn = (!!snap.current && parts.bids) || parts.recentBuys || hasInfo
   // Results and squads are long lists, so they scroll; everything else has to fit the screen.
@@ -245,11 +245,11 @@ export function LiveView({ token, initial, projector: startProjector = false }: 
               )}
             </section>
             <aside className={cn(projector ? 'space-y-5' : 'space-y-6', !projector && tab === 'live' && 'hidden lg:block')}>
-              {/* Player info and, when QR codes are on, a Scan panel for links side by side. */}
+              {/* Player info, then the player's links below it (QR codes or plain links, per the settings). */}
               {hasInfo && snap.current && (
-                <div className={cn('grid gap-5', extra!.info.length && extra!.links.length ? 'grid-cols-[minmax(0,1fr)_auto]' : 'grid-cols-1')}>
-                  {extra!.info.length > 0 && <PlayerInfo player={snap.current.player} qr={parts.qr} size={projector ? 'xl' : 'md'} />}
-                  {extra!.links.length > 0 && <PlayerLinks player={snap.current.player} size={projector ? 'xl' : 'md'} />}
+                <div className={projector ? 'space-y-5' : 'space-y-6'}>
+                  <PlayerInfo player={snap.current.player} size={projector ? 'xl' : 'md'} />
+                  <PlayerLinks player={snap.current.player} qr={parts.qr} size={projector ? 'xl' : 'md'} />
                 </div>
               )}
               {snap.current && parts.bids && (

@@ -571,13 +571,15 @@ function ColumnsMenu({ columns, display, onChange, tournamentId }: { columns: st
     if (!open) return
     const close = (e: MouseEvent) => !button.current?.contains(e.target as Node) && !panel.current?.contains(e.target as Node) && setAt(null)
     const dismiss = () => setAt(null)
+    // The page scrolling moves the button away from the menu, so close then; scrolling the menu's own list is fine.
+    const onScroll = (e: Event) => !panel.current?.contains(e.target as Node) && dismiss()
     document.addEventListener('mousedown', close)
     window.addEventListener('resize', dismiss)
-    window.addEventListener('scroll', dismiss, true)
+    window.addEventListener('scroll', onScroll, true)
     return () => {
       document.removeEventListener('mousedown', close)
       window.removeEventListener('resize', dismiss)
-      window.removeEventListener('scroll', dismiss, true)
+      window.removeEventListener('scroll', onScroll, true)
     }
   }, [open])
   // Saved in the menu's order, so the big screen reads the same way as this menu.
@@ -619,7 +621,7 @@ function ColumnsMenu({ columns, display, onChange, tournamentId }: { columns: st
               <span className="flex flex-col items-center gap-0.5"><List className="h-3.5 w-3.5" />List</span>
               <span className="flex flex-col items-center gap-0.5"><MonitorPlay className="h-3.5 w-3.5" />Screen</span>
             </div>
-            <div className="scroll-thin overflow-y-auto" style={{ maxHeight: Math.max(200, at.max) }}>
+            <div className="scroll-thin overflow-y-auto overscroll-contain" style={{ maxHeight: Math.max(200, at.max) }}>
               {extras.length > 0 && (
                 <>
                   <p className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-ink-400">From your Excel / form</p>

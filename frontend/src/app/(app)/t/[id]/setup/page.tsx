@@ -37,6 +37,8 @@ interface Answers {
   playerOrder: PlayerOrder
   bidTimerSec: number
   remoteBidding: boolean
+  /** A real currency (e.g. INR) or 'PTS' for a points auction */
+  currency: string
 }
 
 /** Round to a "nice" auction number: 1, 2, 2.5, 5 × 10^n */
@@ -82,6 +84,7 @@ function RulesSummary() {
   const cats = Object.entries(t.categoryBasePrices ?? {})
   const rows: [string, React.ReactNode][] = [
     ['Teams', t.teams.length],
+    ['Pricing', pricingName(cur)],
     ['Purse per team', money(t.teamPurse, cur)],
     ['Base price', money(t.basePrice, cur)],
     ...(cats.length ? [['Category base prices', cats.map(([k, v]) => `${k}: ${moneyShort(v, cur)}`).join(' · ')] as [string, React.ReactNode]] : []),
@@ -142,6 +145,7 @@ function SetupWizard() {
         playerOrder: useSaved || t.playerOrder === 'CHIT' ? t.playerOrder : s.categories.length > 1 ? 'CATEGORY_RANDOM' : 'RANDOM',
         bidTimerSec: t.bidTimerSec,
         remoteBidding: t.remoteBidding,
+        currency: t.currency,
       })
     }).catch((e) => toast.error(e.message))
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -154,9 +158,9 @@ function SetupWizard() {
     if (!a) return [] as string[]
     const e: string[] = []
     if (a.minSquad > a.maxSquad) e.push('Minimum squad can’t be more than maximum.')
-    if (a.basePrice * a.minSquad > a.teamPurse) e.push(`A purse of ${money(a.teamPurse, t.currency)} can’t buy ${a.minSquad} players at ${money(a.basePrice, t.currency)} each.`)
+    if (a.basePrice * a.minSquad > a.teamPurse) e.push(`A purse of ${money(a.teamPurse, a.currency)} can’t buy ${a.minSquad} players at ${money(a.basePrice, a.currency)} each.`)
     return e
-  }, [a, t.currency])
+  }, [a])
 
   const warnings = useMemo(() => {
     if (!a || !sug) return [] as string[]
@@ -195,6 +199,7 @@ function SetupWizard() {
         playerOrder: a.playerOrder,
         bidTimerSec: a.bidTimerSec,
         remoteBidding: a.remoteBidding,
+        currency: a.currency,
         setupComplete: true,
       })
       toast.success('Auction rules saved')
@@ -206,7 +211,9 @@ function SetupWizard() {
     }
   }
 
-  const cur = t.currency
+  const cur = a.currency
+  // Switching back from points returns to the tournament's own currency (INR if it was created as points).
+  const realCurrency = t.currency !== 'PTS' ? t.currency : 'INR'
   const perPlayer = Math.round(a.teamPurse / Math.max(1, a.minSquad))
 
   return (
@@ -246,6 +253,7 @@ function SetupWizard() {
 
             {q === 'purse' && (
               <Question title="How much can each team spend?" hint={`That’s about ${moneyShort(perPlayer, cur)} per player for a ${a.minSquad}-player squad.`}>
+                <PricingChoice value={cur} real={realCurrency} onChange={(c) => set({ currency: c })} />
                 <BigNumber value={a.teamPurse} onChange={(v) => set({ teamPurse: v })} currency={cur} />
                 <Chips
                   options={[...new Set([sug.teamPurse, nice(sug.teamPurse * 2), 100000, 500000, 1000000])].sort((x, y) => x - y).map((n) => ({ label: moneyShort(n, cur) + (n === sug.teamPurse ? ' · suggested' : ''), value: n }))}
@@ -392,6 +400,7 @@ function SetupWizard() {
                 <dl className="grid gap-3 sm:grid-cols-2">
                   {[
                     ['Teams', `${a.teamCount}`],
+                    ['Pricing', pricingName(cur)],
                     ['Purse per team', money(a.teamPurse, cur)],
                     ['Base price', money(a.basePrice, cur) + (Object.keys(a.categoryBasePrices).length ? ` (+${Object.keys(a.categoryBasePrices).length} categories)` : '')],
                     ['Squad size', `${a.minSquad} – ${a.maxSquad}`],
@@ -425,6 +434,39 @@ function SetupWizard() {
           <Button size="lg" onClick={() => go(1)}>Next <ArrowRight className="h-4 w-4" /></Button>
         )}
       </div>
+    </div>
+  )
+}
+
+const pricingName = (c: string) => (c === 'PTS' ? 'Points (pts)' : `Real money (${c})`)
+
+/** Real money or points: points auctions show every amount as "2,000 pts" instead of a currency. */
+function PricingChoice({ value, real, onChange }: { value: string; real: string; onChange: (c: string) => void }) {
+  const options = [
+    { value: real, title: 'Real money', example: money(100000, real), hint: 'Purses and bids in your currency' },
+    { value: 'PTS', title: 'Points', example: money(100000, 'PTS'), hint: 'Purses and bids shown as points' },
+  ]
+  return (
+    <div role="radiogroup" aria-label="Pricing" className="mb-6 grid gap-3 sm:grid-cols-2">
+      {options.map((o) => {
+        const on = o.value === 'PTS' ? value === 'PTS' : value !== 'PTS'
+        return (
+          <button
+            key={o.title}
+            type="button"
+            role="radio"
+            aria-checked={on}
+            onClick={() => onChange(o.value)}
+            className={cn('flex items-start gap-3 rounded-xl border p-4 text-left transition-colors', on ? 'border-lime-glow/60 bg-lime-glow/10' : 'border-white/10 bg-white/[0.02] hover:bg-white/5')}
+          >
+            <span className={cn('mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border', on ? 'border-lime-bright bg-lime-bright text-on-accent' : 'border-white/25')}>{on && <Check className="h-3.5 w-3.5" />}</span>
+            <span>
+              <span className="block font-semibold">{o.title} <span className="font-mono text-sm text-gold">{o.example}</span></span>
+              <span className="block text-xs text-ink-400">{o.hint}</span>
+            </span>
+          </button>
+        )
+      })}
     </div>
   )
 }
