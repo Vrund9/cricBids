@@ -17,7 +17,7 @@ import { downloadTemplate, exportPlayers } from '@/lib/excel'
 import { money, roleMeta } from '@/lib/format'
 import { useLiveAuction } from '@/lib/live'
 import type { DisplaySettings, Player } from '@/lib/types'
-import { BUILTIN_COLUMNS, columnLabel, extraHeadings, extraKey, isExtra } from '@/lib/display'
+import { BUILTIN_COLUMNS, columnHeading, columnLabel, extraHeadings, extraKey, isExtra } from '@/lib/display'
 import { cn } from '@/lib/cn'
 import { useConfirm } from '@/components/confirm'
 
@@ -99,7 +99,8 @@ export default function PlayersPage() {
     const prev = display
     setDisplay(next)
     try {
-      await api(`/tournaments/${t.id}/display`, { method: 'PUT', body: { ...next } })
+      // Only the two lists this menu controls, so it never undoes screen switches changed in Settings.
+      await api(`/tournaments/${t.id}/display`, { method: 'PUT', body: { listColumns: next.listColumns, screenFields: next.screenFields } })
     } catch (e) {
       setDisplay(prev)
       toast.error((e as Error).message)
@@ -115,7 +116,7 @@ export default function PlayersPage() {
   const filtered = useMemo(() => {
     if (!players) return []
     const term = q.trim().toLowerCase()
-    const extraCols = shown.filter(isExtra).map(columnLabel)
+    const extraCols = shown.filter(isExtra).map(columnHeading)
     return players.filter((p) => {
       if (role && p.role !== role) return false
       if (status === 'PENDING' ? p.approved : status && p.status !== status) return false
@@ -242,7 +243,7 @@ export default function PlayersPage() {
                 <option value="-">No category</option>
               </Select>
             )}
-            <ColumnsMenu columns={columns} display={display} onChange={saveDisplay} liveToken={t.liveToken} />
+            <ColumnsMenu columns={columns} display={display} onChange={saveDisplay} tournamentId={t.id} />
           </div>
 
           <AnimatePresence>
@@ -268,7 +269,7 @@ export default function PlayersPage() {
                   </th>
                   <th className="px-2 py-3 font-medium">Player</th>
                   {/* Phones fold role and status under the name, so the chosen columns are tablet-up only. */}
-                  {shown.map((k) => <th key={k} className="hidden whitespace-nowrap px-2 py-3 font-medium md:table-cell">{columnLabel(k)}</th>)}
+                  {shown.map((k) => <th key={k} className="hidden whitespace-nowrap px-2 py-3 font-medium md:table-cell" title={columnHeading(k)}>{columnLabel(k, display.labels)}</th>)}
                   <th className="px-2 py-3 font-medium" />
                 </tr>
               </thead>
@@ -296,7 +297,7 @@ export default function PlayersPage() {
                             <p className="truncate font-medium">{p.name}</p>
                             <p className="truncate text-xs text-ink-400">#{p.serial}{p.city ? ` · ${p.city}` : ''}{p.source === 'FORM' ? ' · via form' : ''}</p>
                             <div className="mt-1 flex flex-wrap items-center gap-1.5 md:hidden">
-                              <Badge color={rm.color}>{rm.short}</Badge>
+                              <Badge color={rm.color}>{p.roleLabel || rm.short}</Badge>
                               {t.useCategories && p.category && <Badge color="#ffb020">{p.category}</Badge>}
                               {status}
                             </div>
@@ -305,11 +306,11 @@ export default function PlayersPage() {
                       </td>
                       {shown.map((k) => {
                         const cell =
-                          k === 'role' ? <Badge color={rm.color}>{rm.short}</Badge>
+                          k === 'role' ? <Badge color={rm.color}>{p.roleLabel || rm.short}</Badge>
                           : k === 'category' ? (p.category ? <Badge color="#ffb020">{p.category}</Badge> : null)
                           : k === 'status' ? status
                           : k === 'age' ? p.age
-                          : isExtra(k) ? p.extra?.[columnLabel(k)]
+                          : isExtra(k) ? p.extra?.[columnHeading(k)]
                           : p[k as 'phone' | 'email' | 'city' | 'battingStyle' | 'bowlingStyle']
                         return (
                           <td key={k} className="hidden max-w-56 truncate px-2 py-2.5 text-ink-300 md:table-cell" title={typeof cell === 'string' ? cell : undefined}>
@@ -552,7 +553,7 @@ function PlayerModal({ player, onClose, tournamentId, categories, onSaved }: { p
  * Pick the columns for the player list and the details for the big screen. Extra columns from the Excel
  * upload or registration form appear here too, so things like batting or bowling skill can be shown.
  */
-function ColumnsMenu({ columns, display, onChange, liveToken }: { columns: string[]; display: DisplaySettings; onChange: (d: DisplaySettings) => void; liveToken: string }) {
+function ColumnsMenu({ columns, display, onChange, tournamentId }: { columns: string[]; display: DisplaySettings; onChange: (d: DisplaySettings) => void; tournamentId: string }) {
   // The menu is portalled to <body> and pinned under the button, so the table card can't clip it.
   // Opens downwards, or upwards when there isn't room below; `max` is the height left for the list.
   const [at, setAt] = useState<{ top?: number; bottom?: number; right: number; max: number } | null>(null)
@@ -595,10 +596,10 @@ function ColumnsMenu({ columns, display, onChange, liveToken }: { columns: strin
   const menuOrder = [...extras, ...builtins]
   const row = (k: string) => (
     <li key={k} className="grid grid-cols-[minmax(0,1fr)_44px_52px] items-center gap-1 rounded-lg px-2 py-1.5 hover:bg-white/[0.04]">
-      <span className="truncate text-sm" title={columnLabel(k)}>{columnLabel(k)}</span>
-      <input type="checkbox" className="mx-auto accent-lime-glow" checked={display.listColumns.includes(k)} onChange={() => toggle('listColumns', k)} aria-label={`Show ${columnLabel(k)} in the player list`} />
+      <span className="truncate text-sm" title={columnHeading(k)}>{columnLabel(k, display.labels)}</span>
+      <input type="checkbox" className="mx-auto accent-lime-glow" checked={display.listColumns.includes(k)} onChange={() => toggle('listColumns', k)} aria-label={`Show ${columnLabel(k, display.labels)} in the player list`} />
       {screenable(k) ? (
-        <input type="checkbox" className="mx-auto accent-lime-glow" checked={display.screenFields.includes(k)} onChange={() => toggle('screenFields', k)} aria-label={`Show ${columnLabel(k)} on the big screen`} />
+        <input type="checkbox" className="mx-auto accent-lime-glow" checked={display.screenFields.includes(k)} onChange={() => toggle('screenFields', k)} aria-label={`Show ${columnLabel(k, display.labels)} on the big screen`} />
       ) : (
         <span className="text-center text-ink-500" title={k === 'phone' || k === 'email' ? 'Contact details are never shown on public screens' : 'Already shown on the big screen'}>—</span>
       )}
@@ -630,7 +631,7 @@ function ColumnsMenu({ columns, display, onChange, liveToken }: { columns: strin
             </div>
             <div className="mt-2 flex items-center justify-between gap-2 border-t border-white/5 px-2 pt-2.5 text-xs text-ink-400">
               <span>“Screen” shows on the big screen and projector, live.</span>
-              <a href={`/live/${liveToken}?view=projector`} target="_blank" rel="noopener" className="shrink-0 font-semibold text-lime-glow hover:underline">Open screen</a>
+              <a href={`/account/screen?t=${tournamentId}`} className="shrink-0 font-semibold text-lime-glow hover:underline">More screen settings</a>
             </div>
           </motion.div>
         )}

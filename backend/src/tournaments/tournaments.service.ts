@@ -177,9 +177,14 @@ export class TournamentsService {
 
   /** Player-list columns and big-screen details. Allowed at any time, even after the auction; screens update live. */
   async setDisplay(id: string, userId: string, patch: Partial<Record<keyof DisplaySettings, unknown>>) {
-    const t = await this.owned(id, userId)
-    const display = mergeDisplay(t.displaySettings, patch)
-    await this.prisma.tournament.update({ where: { id }, data: { displaySettings: display as any } })
+    await this.owned(id, userId)
+    // Lock the row while merging, so two quick switches (each sending only its own change) can't overwrite each other.
+    const display = await this.prisma.$transaction(async (tx) => {
+      const [row] = await tx.$queryRaw<{ displaySettings: unknown }[]>`SELECT "displaySettings" FROM "Tournament" WHERE id = ${id} FOR UPDATE`
+      const merged = mergeDisplay(row?.displaySettings, patch)
+      await tx.tournament.update({ where: { id }, data: { displaySettings: merged as any } })
+      return merged
+    })
     this.realtime.stateChanged(id)
     return display
   }

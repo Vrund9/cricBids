@@ -11,7 +11,7 @@ import { useTournament } from '@/components/tournament-context'
 import { useUpgrade } from '@/components/upgrade'
 import { Avatar, Button, Card, Input, PageLoader, Switch } from '@/components/ui'
 import { BigScreenLinks, ShareLink } from '@/components/share'
-import { BidDisplay, BidHistory, ConnIndicator, HammerOverlay, PlayerSpotlight, PurseBoard, RecentSales } from '@/components/auction'
+import { BidDisplay, BidHistory, ConnIndicator, HammerOverlay, PlayerInfo, PlayerSpotlight, PurseBoard, RecentSales } from '@/components/auction'
 import { RoleAura, RoleIntro, useAuctionAudio } from '@/components/effects'
 import { unlock } from '@/lib/sound'
 import { api, isPlanLimit, SITE_URL } from '@/lib/api'
@@ -279,11 +279,14 @@ export default function ControlRoom() {
               <Card className="relative flex items-center overflow-hidden p-6 sm:min-h-[260px] [&>div:last-child]:w-full">
                 <RoleAura role={cur.player.role} />
                 <AnimatePresence mode="wait">
-                  <PlayerSpotlight key={cur.player.id} player={cur.player} basePrice={cur.basePrice} currency={currency} size="lg" />
+                  <PlayerSpotlight key={cur.player.id} player={cur.player} basePrice={cur.basePrice} currency={currency} size="lg" infoOutside />
                 </AnimatePresence>
               </Card>
-              {/* Wide screens show the current bid in the right-hand column; narrower ones keep it right under the player. */}
-              <div className="xl:hidden"><BidDisplay snap={snap} skew={skew} size="md" /></div>
+              {/* Wide screens show the current bid and player info in the right-hand column; narrower ones keep them right under the player. */}
+              <div className="space-y-6 xl:hidden">
+                <BidDisplay snap={snap} skew={skew} size="md" />
+                <PlayerInfo player={cur.player} qr={false} />
+              </div>
 
               {live ? (
                 <Card className="p-5">
@@ -393,6 +396,7 @@ export default function ControlRoom() {
         {/* Bids live on the right: the current bid, then who bid what. The live link is on the Overview tab. */}
         <aside className="space-y-6">
           {cur && <div className="hidden xl:block"><BidDisplay snap={snap} skew={skew} size="md" /></div>}
+          {cur && <PlayerInfo player={cur.player} qr={false} className="hidden xl:block" />}
           {cur && (
             <Card className="p-5">
               <h3 className="mb-3 text-xs font-semibold uppercase tracking-[0.2em] text-ink-400">Bids on {cur.player.name.split(' ')[0]}</h3>

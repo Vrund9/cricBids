@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common'
 import { PrismaService } from '../prisma/prisma.service'
 import { RealtimeService } from '../realtime/realtime.service'
-import { cleanCategory, cleanStr, normalizePhotoUrl, normalizeRole } from '../common/util'
+import { cleanCategory, cleanStr, normalizePhotoUrl, normalizeRole, roleLabel } from '../common/util'
 import { isStarted, TournamentsService } from './tournaments.service'
 import { ImportPlayersDto, PlayerInputDto, UpdatePlayerDto } from './tournament.dto'
 import { Prisma } from '../generated/prisma/client'
@@ -13,6 +13,8 @@ const dedupeKey = (name: string, phone?: string | null) =>
   `${name.trim().toLowerCase().replace(/\s+/g, ' ')}|${(phone || '').replace(/\D/g, '').slice(-10)}`
 
 export interface NewPlayer {
+  /** The sheet's own player number, used when it isn't taken */
+  serial?: number
   name: string
   role?: string
   category?: string | null
@@ -42,6 +44,7 @@ export class PlayersService {
     return {
       name: p.name.trim().replace(/\s+/g, ' '),
       role: normalizeRole(p.role),
+      roleLabel: roleLabel(p.role),
       category: cleanCategory(p.category),
       battingStyle: cleanStr(p.battingStyle, 60),
       bowlingStyle: cleanStr(p.bowlingStyle, 60),
@@ -72,8 +75,8 @@ export class PlayersService {
   }
 
   /**
-   * Insert players with sequential serial numbers. Serial allocation can race with
-   * concurrent form submissions, so retry on a unique-constraint clash.
+   * Insert players, numbered by the sheet's own numbers where given and free, otherwise with the next free
+   * numbers. Serial allocation can race with concurrent form submissions, so retry on a unique-constraint clash.
    */
   async insertMany(tournamentId: string, players: NewPlayer[], source: PlayerSource) {
     const { limits } = await this.tournaments.plan(tournamentId)
@@ -86,15 +89,18 @@ export class PlayersService {
     for (let attempt = 0; attempt < 5; attempt++) {
       try {
         const created = await this.prisma.$transaction(async (tx) => {
-          const max = await tx.player.aggregate({ where: { tournamentId }, _max: { serial: true } })
-          let serial = max._max.serial ?? 0
+          const taken = new Set((await tx.player.findMany({ where: { tournamentId }, select: { serial: true } })).map((x) => x.serial))
+          // Sheet numbers first, so a later "next free" number can't take one a row asked for.
+          const own = players.map((p) => (p.serial && Number.isInteger(p.serial) && p.serial >= 1 && p.serial <= 99999 && !taken.has(p.serial) ? (taken.add(p.serial), p.serial) : null))
+          let next = Math.max(0, ...taken)
+          const serials = own.map((s) => s ?? ++next)
           return tx.player.createManyAndReturn({
-            data: players.map((p) => ({
+            data: players.map((p, i) => ({
               ...this.toData(p),
               tournamentId,
               source,
               approved: p.approved ?? true,
-              serial: ++serial,
+              serial: serials[i],
             })),
           })
         })
@@ -171,6 +177,8 @@ export class PlayersService {
       if (!(key in mapped)) continue
       data[key] = key === 'name' || key === 'role' ? mapped[key] : (mapped[key] ?? null)
     }
+    // The editor offers only the standard roles: re-saving the same one keeps the sheet's own wording.
+    if ('role' in fields) data.roleLabel = mapped.role === player.role && !mapped.roleLabel ? player.roleLabel : mapped.roleLabel
     if (approved !== undefined) data.approved = approved
     const updated = await this.prisma.player.update({ where: { id: playerId }, data })
     if (approved === true && !player.approved) await this.appendToLiveQueue(tournamentId, [playerId])
