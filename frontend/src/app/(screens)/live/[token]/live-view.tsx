@@ -245,9 +245,9 @@ export function LiveView({ token, initial, projector: startProjector = false }: 
               )}
             </section>
             <aside className={cn(projector ? 'space-y-5' : 'space-y-6', !projector && tab === 'live' && 'hidden lg:block')}>
-              {/* Player info, then the player's links below it (QR codes or plain links, per the settings). */}
+              {/* Player info with the player's links: a small Scan square beside it (QR codes), or a Links list below it. */}
               {hasInfo && snap.current && (
-                <div className={projector ? 'space-y-5' : 'space-y-6'}>
+                <div className={cn(parts.qr && extra!.info.length && extra!.links.length ? 'grid grid-cols-[minmax(0,1fr)_auto]' : 'flex flex-col', projector ? 'gap-5' : 'gap-6')}>
                   <PlayerInfo player={snap.current.player} size={projector ? 'xl' : 'md'} />
                   <PlayerLinks player={snap.current.player} qr={parts.qr} size={projector ? 'xl' : 'md'} />
                 </div>

@@ -139,20 +139,18 @@ export function PlayerLinks({ player, qr, size = 'md', className }: { player: Pu
   if (!links.length) return null
   const xl = size === 'xl'
   return (
-    <Card className={cn('p-5', className)}>
+    // QR codes: a compact square box sized to the code, not a full-width panel.
+    <Card className={cn(qr ? 'w-fit p-4' : 'p-5', className)}>
       <h3 className="mb-3 text-xs font-semibold uppercase tracking-[0.2em] text-ink-400">{qr ? 'Scan' : 'Links'}</h3>
-      <motion.ul key={player.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className={qr ? 'flex flex-wrap gap-5' : 'divide-y divide-white/5'}>
+      <motion.ul key={player.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className={qr ? 'flex flex-wrap gap-4' : 'divide-y divide-white/5'}>
         {links.map((d) => {
           const url = asLink(d.value)!
           return qr ? (
-            <li key={d.key} className="flex items-center gap-4">
-              <span className="shrink-0 rounded-2xl bg-white p-2.5 shadow-[0_0_40px_-10px_rgba(200,255,46,0.45)] ring-2 ring-lime-bright/60">
-                <QRCodeSVG value={url} size={xl ? 150 : 112} level="M" />
+            <li key={d.key} className="flex flex-col items-center text-center">
+              <span className="rounded-xl bg-white p-2 shadow-[0_0_30px_-10px_rgba(200,255,46,0.45)] ring-2 ring-lime-bright/60">
+                <QRCodeSVG value={url} size={xl ? 128 : 96} level="M" />
               </span>
-              <span className="min-w-0">
-                <span className={cn('block font-semibold text-ink-100', xl ? 'text-lg' : 'text-sm')}>{d.label}</span>
-                <span className={cn('block text-ink-400', xl ? 'text-sm' : 'text-xs')}>Point your phone camera</span>
-              </span>
+              <span className={cn('mt-2 truncate font-semibold text-ink-100', xl ? 'max-w-[9rem] text-sm' : 'max-w-[7rem] text-xs')} title={d.label}>{d.label}</span>
             </li>
           ) : (
             <li key={d.key} className={cn('flex items-center justify-between gap-4', xl ? 'py-3' : 'py-2', 'first:pt-0 last:pb-0')}>
@@ -196,7 +194,7 @@ function PlayerDetails({ details, size, qr }: { details: ScreenDetail[]; size: '
           )
         }
         return (
-          <li key={d.key} className={cn('min-w-0 rounded-xl border border-white/10 bg-white/[0.05] text-left', long && size === 'md' && 'col-span-2', size !== 'md' && (score ? 'min-w-[7rem] flex-1' : 'max-w-[20rem] flex-none'), xl ? 'px-3.5 py-2' : size === 'lg' ? 'px-3 py-1.5' : 'px-2.5 py-1.5')}>
+          <li key={d.key} className={cn('min-w-0 rounded-xl border border-white/10 bg-white/[0.05] text-left', long && size === 'md' && 'col-span-2', size !== 'md' && (score ? 'min-w-[7rem] max-w-[16rem] flex-1' : 'max-w-[20rem] flex-none'), xl ? 'px-3.5 py-2' : size === 'lg' ? 'px-3 py-1.5' : 'px-2.5 py-1.5')}>
             <p className={cn('truncate font-semibold uppercase tracking-wider text-ink-400', xl ? 'text-xs' : 'text-[10px]')} title={d.label}>{d.label}</p>
             {score ? (
               <>
