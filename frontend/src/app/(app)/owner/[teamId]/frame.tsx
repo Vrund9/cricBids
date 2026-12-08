@@ -3,15 +3,16 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
-import { motion } from 'motion/react'
-import { ArrowLeft, Shield, Star, Users } from 'lucide-react'
+import { AnimatePresence, motion } from 'motion/react'
+import { ArrowLeft, ExternalLink, Shield, Star, Users, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { Avatar, EmptyState, PageLoader, StatusBadge } from '@/components/ui'
 import { LocalDate } from '@/components/local-date'
 import { api } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
+import { moneyShort } from '@/lib/format'
 import { useLiveAuction, type ConnState } from '@/lib/live'
-import type { OwnerPlayer, OwnerTeam, OwnerView, Snapshot } from '@/lib/types'
+import type { OwnerPlayer, OwnerTeam, OwnerView, ShortlistRange, Snapshot } from '@/lib/types'
 import { cn } from '@/lib/cn'
 
 interface OwnerCtx {
@@ -19,6 +20,9 @@ interface OwnerCtx {
   team: OwnerTeam
   shortlist: Set<string>
   toggle: (p: OwnerPlayer) => void
+  ranges: Record<string, ShortlistRange>
+  /** Save the price range the team plans to buy a player in (shortlisting them if they aren't yet) */
+  setRange: (p: OwnerPlayer, range: ShortlistRange) => Promise<boolean>
   snap: Snapshot | null
   conn: ConnState
   viewers: number
@@ -43,12 +47,14 @@ export function OwnerFrame({ teamId, children }: { teamId: string; children: Rea
   const [view, setView] = useState<OwnerView | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [shortlist, setShortlist] = useState<string[]>([])
+  const [ranges, setRanges] = useState<Record<string, ShortlistRange>>({})
 
   const load = useCallback(async () => {
     try {
       const v = await api<OwnerView>(`/owner/teams/${teamId}`)
       setView(v)
       setShortlist(v.shortlist)
+      setRanges(v.ranges ?? {})
     } catch (e) {
       setError((e as Error).message)
     }
@@ -68,8 +74,11 @@ export function OwnerFrame({ teamId, children }: { teamId: string; children: Rea
       const on = !set.has(p.id)
       // Optimistic: the star flips at once and rolls back if the server says no.
       setShortlist((s) => (on ? [...s, p.id] : s.filter((id) => id !== p.id)))
-      api<{ shortlist: string[] }>(`/owner/teams/${teamId}/shortlist/${p.id}`, { method: on ? 'PUT' : 'DELETE' })
-        .then((r) => setShortlist(r.shortlist))
+      api<{ shortlist: string[]; ranges: Record<string, ShortlistRange> }>(`/owner/teams/${teamId}/shortlist/${p.id}`, { method: on ? 'PUT' : 'DELETE' })
+        .then((r) => {
+          setShortlist(r.shortlist)
+          setRanges(r.ranges)
+        })
         .catch((e) => {
           setShortlist((s) => (on ? s.filter((id) => id !== p.id) : [...s, p.id]))
           toast.error((e as Error).message)
@@ -77,6 +86,20 @@ export function OwnerFrame({ teamId, children }: { teamId: string; children: Rea
       if (on) toast.success(`${p.name} added to your shortlist`)
     },
     [set, teamId],
+  )
+  const setRange = useCallback(
+    async (p: OwnerPlayer, range: ShortlistRange) => {
+      try {
+        const r = await api<{ shortlist: string[]; ranges: Record<string, ShortlistRange> }>(`/owner/teams/${teamId}/shortlist/${p.id}`, { method: 'PUT', body: { minPrice: range.min, maxPrice: range.max } })
+        setShortlist(r.shortlist)
+        setRanges(r.ranges)
+        return true
+      } catch (e) {
+        toast.error((e as Error).message)
+        return false
+      }
+    },
+    [teamId],
   )
 
   if (error) {
@@ -91,8 +114,9 @@ export function OwnerFrame({ teamId, children }: { teamId: string; children: Rea
   if (!view) return <PageLoader />
   const team = view.teams.find((t) => t.id === view.teamId)!
   return (
-    <Ctx.Provider value={{ view, team, shortlist: set, toggle, snap, conn, viewers }}>
+    <Ctx.Provider value={{ view, team, shortlist: set, toggle, ranges, setRange, snap, conn, viewers }}>
       <Header teamId={teamId} />
+      <ShortlistAlert />
       <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6">{children}</div>
     </Ctx.Provider>
   )
@@ -142,5 +166,73 @@ function Header({ teamId }: { teamId: string }) {
         </nav>
       </div>
     </div>
+  )
+}
+
+/**
+ * When a player on this team's shortlist comes up for bidding, an animated banner tells the owners —
+ * with the range they planned to buy in and the bid right now — wherever they are in their area.
+ */
+function ShortlistAlert() {
+  const { view, shortlist, ranges, snap } = useOwner()
+  const [dismissed, setDismissed] = useState<string | null>(null)
+  const cur = snap?.current
+  const up = cur && cur.player.status === 'LIVE' && shortlist.has(cur.player.id) && dismissed !== cur.player.id ? cur : null
+  const id = up?.player.id
+  // A buzz on phones as the player comes up (once per player).
+  useEffect(() => {
+    if (id) navigator.vibrate?.([120, 60, 120])
+  }, [id])
+  const t = view.tournament
+  const range = id ? ranges[id] : undefined
+  const bid = up ? up.currentBid ?? up.basePrice : 0
+  const over = !!up && range?.max != null && bid > range.max
+  const rangeText = range && (range.min != null || range.max != null)
+    ? range.min != null && range.max != null ? `${moneyShort(range.min, t.currency)} – ${moneyShort(range.max, t.currency)}` : range.max != null ? `up to ${moneyShort(range.max, t.currency)}` : `from ${moneyShort(range.min, t.currency)}`
+    : null
+  return (
+    <AnimatePresence>
+      {up && (
+        <motion.div
+          key={up.player.id}
+          role="alert"
+          initial={{ opacity: 0, y: -40, scale: 0.96 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={{ opacity: 0, y: -30, scale: 0.97 }}
+          transition={{ type: 'spring', stiffness: 260, damping: 22 }}
+          className="sticky top-16 z-20 mx-auto mt-4 max-w-7xl px-4 sm:px-6"
+        >
+          <div className="relative overflow-hidden rounded-2xl border border-gold/50 bg-ink-900/95 p-4 shadow-[0_20px_60px_-20px_rgba(255,176,32,0.55)] backdrop-blur sm:p-5">
+            {/* A slow shine across the banner and a pulsing glow, so it catches the eye. */}
+            <motion.span aria-hidden className="pointer-events-none absolute inset-y-0 -left-1/3 w-1/3 bg-gradient-to-r from-transparent via-gold/15 to-transparent" animate={{ x: ['0%', '400%'] }} transition={{ duration: 2.4, repeat: Infinity, ease: 'easeInOut' }} />
+            <motion.span aria-hidden className="pointer-events-none absolute inset-0 rounded-2xl ring-2 ring-gold/40" animate={{ opacity: [0.3, 1, 0.3] }} transition={{ duration: 1.6, repeat: Infinity }} />
+            <div className="relative flex items-center gap-3 sm:gap-4">
+              <motion.span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-gold/15 text-gold sm:h-11 sm:w-11" animate={{ rotate: [0, -12, 12, 0], scale: [1, 1.12, 1] }} transition={{ duration: 1.2, repeat: Infinity, repeatDelay: 0.8 }}>
+                <Star className="h-5 w-5 fill-current sm:h-6 sm:w-6" />
+              </motion.span>
+              <span className="hidden shrink-0 sm:block"><Avatar src={up.player.photoUrl} name={up.player.name} size={44} /></span>
+              <div className="min-w-0 flex-1">
+                <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-gold sm:text-xs">Your shortlisted player is up!</p>
+                <p className="truncate font-display text-lg font-bold sm:text-xl">#{up.player.serial} {up.player.name}</p>
+                <p className="text-sm text-ink-300">
+                  {up.currentBid ? 'Bid now' : 'Opening at'} <b className={over ? 'text-rose-hot' : 'text-white'}>{moneyShort(bid, t.currency)}</b>
+                  {rangeText && <> · your range <b className="text-gold">{rangeText}</b></>}
+                  {over && <span className="ml-1 font-semibold text-rose-hot">· above your range</span>}
+                </p>
+              </div>
+              <a href={`/live/${t.liveToken}`} target="_blank" rel="noopener" className="hidden h-10 shrink-0 items-center gap-1.5 rounded-xl bg-gold px-4 text-sm font-bold text-ink-950 hover:brightness-110 sm:inline-flex">
+                Watch live <ExternalLink className="h-4 w-4" />
+              </a>
+              <button onClick={() => setDismissed(up.player.id)} className="grid h-9 w-9 shrink-0 place-items-center self-start rounded-lg text-ink-400 hover:bg-white/5 hover:text-white sm:self-center" aria-label="Dismiss">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <a href={`/live/${t.liveToken}`} target="_blank" rel="noopener" className="relative mt-3 flex h-10 items-center justify-center gap-1.5 rounded-xl bg-gold text-sm font-bold text-ink-950 sm:hidden">
+              Watch live <ExternalLink className="h-4 w-4" />
+            </a>
+          </div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   )
 }

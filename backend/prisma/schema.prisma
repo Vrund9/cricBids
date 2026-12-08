@@ -327,6 +327,9 @@ model ShortlistEntry {
   team      Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
   playerId  String
   player    Player   @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  /// The price range the team plans to buy this player in (either end optional)
+  minPrice  Int?
+  maxPrice  Int?
   createdAt DateTime @default(now())
 
   @@unique([teamId, playerId])

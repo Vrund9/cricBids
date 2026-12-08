@@ -176,6 +176,7 @@ export function LiveView({ token, initial, projector: startProjector = false }: 
               {snap.counts.sold} sold · {snap.counts.unsold} unsold · {snap.counts.available + snap.counts.live} to go{snap.round > 1 ? ` · Round ${snap.round}` : ''}
             </p>
           </div>
+          <AuctionProgress counts={snap.counts} big={projector} />
           {t.status === 'LIVE' && <LiveDot />}
           {t.status === 'PAUSED' && <LiveDot label="PAUSED" color="#ffb020" />}
           <div className="hidden sm:block"><ConnIndicator conn={conn} viewers={parts.viewers ? viewers : undefined} /></div>
@@ -290,22 +291,52 @@ export function LiveView({ token, initial, projector: startProjector = false }: 
   )
 }
 
-/** `docked` puts the ticker in the page flow (projector view) instead of floating over the bottom edge. */
+/** Players done (sold or unsold) and still in the queue, as big numbers anyone in the hall can read. */
+function AuctionProgress({ counts, big }: { counts: Snapshot['counts']; big?: boolean }) {
+  const done = counts.sold + counts.unsold
+  const queue = counts.available
+  const stat = (n: number, label: string, tone: string) => (
+    <span className="flex items-baseline gap-1.5">
+      <b className={cn('font-display font-black tabular leading-none', tone, big ? 'text-3xl' : 'text-2xl')}>{n}</b>
+      <span className={cn('font-semibold uppercase tracking-wider text-ink-400', big ? 'text-xs' : 'text-[10px]')}>{label}</span>
+    </span>
+  )
+  return (
+    <div className="hidden items-center gap-4 rounded-xl border border-white/10 bg-white/[0.04] px-4 py-1.5 md:flex" aria-label={`${done} players done, ${queue} in the queue`}>
+      {stat(done, 'Done', 'text-lime-glow')}
+      <span className="h-6 w-px bg-white/10" />
+      {stat(queue, 'In queue', 'text-white')}
+    </div>
+  )
+}
+
+/**
+ * The sold players scrolling right to left without a break. `docked` puts it in the page flow (projector view)
+ * instead of floating over the bottom edge.
+ */
 function SalesTicker({ snap, docked }: { snap: Snapshot; docked?: boolean }) {
   const items = snap.sold.slice(0, 12)
   const teams = new Map(snap.teams.map((t) => [t.id, t]))
+  // Repeat the sales until one copy is wider than the screen, then run two copies: the strip is never empty
+  // and the loop has no visible jump, even with a single sale.
+  const copy = Array.from({ length: Math.max(1, Math.ceil(8 / items.length)) }, () => items).flat()
   return (
-    <div className={cn('z-20 overflow-hidden border-t border-white/5 bg-ink-950/90 py-2.5 backdrop-blur', docked ? 'relative shrink-0' : 'fixed inset-x-0 bottom-0 hidden lg:block')}>
-      <div className="flex w-max animate-marquee gap-10" style={{ animationDuration: `${Math.max(20, items.length * 6)}s` }}>
-        {[...items, ...items].map((p, i) => {
-          const tm = teams.get(p.soldTeamId!)
-          return (
-            <span key={`${p.id}-${i}`} className="inline-flex items-center gap-2 text-sm text-ink-300">
-              <span className="h-2 w-2 rounded-full" style={{ background: tm?.color }} />
-              <b className="text-white">{p.name}</b> → {tm?.shortName} <b className="text-gold">{moneyShort(p.soldPrice, snap.tournament.currency)}</b>
-            </span>
-          )
-        })}
+    <div className={cn('z-20 flex items-stretch overflow-hidden border-t border-white/10 bg-ink-950/95 backdrop-blur', docked ? 'relative shrink-0' : 'fixed inset-x-0 bottom-0 hidden lg:flex')}>
+      <span className="relative z-10 flex shrink-0 items-center bg-gold px-5 font-display text-sm font-black uppercase tracking-[0.2em] text-ink-950">Sold</span>
+      <div className="min-w-0 flex-1 overflow-hidden [mask-image:linear-gradient(90deg,transparent,#000_3%,#000_97%,transparent)]">
+        <div className="flex w-max animate-marquee py-3.5" style={{ animationDuration: `${Math.max(24, copy.length * 5)}s` }}>
+          {[...copy, ...copy].map((p, i) => {
+            const tm = teams.get(p.soldTeamId!)
+            return (
+              // Spacing is padding, not a gap, so the two copies are exactly half the strip each.
+              <span key={`${p.id}-${i}`} className="inline-flex shrink-0 items-center gap-3 pr-14 text-lg text-ink-300">
+                <span className="rounded-md px-2 py-0.5 text-sm font-bold text-white" style={{ background: tm?.color ?? '#334155' }}>{tm?.shortName}</span>
+                <b className="text-white">{p.name}</b>
+                <b className="font-display text-xl font-black text-gold">{moneyShort(p.soldPrice, snap.tournament.currency)}</b>
+              </span>
+            )
+          })}
+        </div>
       </div>
     </div>
   )

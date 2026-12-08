@@ -1,13 +1,14 @@
 import { BadRequestException, Body, ConflictException, Controller, Delete, Get, HttpCode, Injectable, NotFoundException, Param, Post, Put, UseGuards } from '@nestjs/common'
 import { Throttle } from '@nestjs/throttler'
 import { Transform } from 'class-transformer'
-import { IsEmail, IsOptional, IsString, MaxLength, MinLength } from 'class-validator'
+import { IsEmail, IsInt, IsOptional, IsString, Max, MaxLength, Min, MinLength, ValidateIf } from 'class-validator'
 import { randomInt } from 'crypto'
 import bcrypt from 'bcryptjs'
 import { AuthUser, CurrentUser, JwtAuthGuard } from '../auth/jwt.guard'
 import { PrismaService } from '../prisma/prisma.service'
 import { TournamentsService } from '../tournaments/tournaments.service'
 import { maxBidFor } from '../common/auction-rules'
+import { columnScales, displayOf, EXTRA_PREFIX, screenDetails } from '../common/display'
 
 class CreateOwnerDto {
   @Transform(({ value }) => (typeof value === 'string' ? value.trim().toLowerCase() : value))
@@ -17,6 +18,18 @@ class CreateOwnerDto {
   @IsOptional() @IsString() @MinLength(2) @MaxLength(80)
   name?: string
 }
+
+/** The price range a team plans to buy a shortlisted player in; null clears that end. */
+class ShortlistRangeDto {
+  @IsOptional() @ValidateIf((_, v) => v !== null) @IsInt({ message: 'Enter whole amounts' }) @Min(0) @Max(1_000_000_000)
+  minPrice?: number | null
+
+  @IsOptional() @ValidateIf((_, v) => v !== null) @IsInt({ message: 'Enter whole amounts' }) @Min(0) @Max(1_000_000_000)
+  maxPrice?: number | null
+}
+
+/** Sheet columns owners never see: contact details, and copies of what's shown anyway (name, number, timestamp). */
+const HIDDEN_HEADING = /\b(phone|mobile|whats\s?app|contact|e-?mail|address)\b|^\s*(full |player )?name\s*$|^\s*(id|sr\.?\s?no\.?|s\.?\s?no\.?|serial( no)?|timestamp)\s*$/i
 
 /** Owners a single team can have. */
 const MAX_OWNERS = 5
@@ -133,32 +146,56 @@ export class OwnersService {
 
   async view(teamId: string, userId: string) {
     const tournamentId = await this.membership(teamId, userId)
-    const [tournament, teams, players, shortlist] = await Promise.all([
-      this.prisma.tournament.findUniqueOrThrow({ where: { id: tournamentId }, select: TOURNAMENT_FIELDS }),
+    const [{ displaySettings, ...tournament }, teams, rows, shortlist] = await Promise.all([
+      this.prisma.tournament.findUniqueOrThrow({ where: { id: tournamentId }, select: { ...TOURNAMENT_FIELDS, displaySettings: true } }),
       this.prisma.team.findMany({ where: { tournamentId }, orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }], select: { ...TEAM_FIELDS, _count: { select: { players: true } } } }),
-      this.prisma.player.findMany({ where: { tournamentId, approved: true }, orderBy: { serial: 'asc' }, select: PLAYER_FIELDS }),
-      this.prisma.shortlistEntry.findMany({ where: { teamId }, orderBy: { createdAt: 'asc' }, select: { playerId: true } }),
+      this.prisma.player.findMany({ where: { tournamentId, approved: true }, orderBy: { serial: 'asc' }, select: { ...PLAYER_FIELDS, extra: true } }),
+      this.shortlistOf(teamId),
     ])
+    // Everything the organiser has on each player from their sheet or form — the columns the organiser lists
+    // first, in their order — except contact details. Labels and rating scales match the big screen.
+    const display = displayOf(displaySettings)
+    const headings = new Set<string>()
+    for (const p of rows) for (const k of Object.keys((p.extra ?? {}) as object)) if (!HIDDEN_HEADING.test(k)) headings.add(EXTRA_PREFIX + k)
+    const fields = [...display.listColumns.filter((k) => headings.has(k)), ...[...headings].filter((k) => !display.listColumns.includes(k))]
+    const scales = columnScales(rows, fields)
     return {
       tournament,
       teamId,
       teams: teams.map(({ _count, ...t }) => ({ ...t, squadSize: _count.players, maxBid: maxBidFor(t.purse, _count.players, tournament) })),
-      players,
-      shortlist: shortlist.map((s) => s.playerId),
+      players: rows.map(({ extra, ...p }) => ({ ...p, details: screenDetails({ extra }, fields, scales, display.labels) })),
+      ...shortlist,
     }
   }
 
-  async shortlist(teamId: string, playerId: string, userId: string, on: boolean) {
+  /** The team's shortlist in the order it was built, and the price range planned for each player. */
+  private async shortlistOf(teamId: string) {
+    const rows = await this.prisma.shortlistEntry.findMany({ where: { teamId }, orderBy: { createdAt: 'asc' }, select: { playerId: true, minPrice: true, maxPrice: true } })
+    return {
+      shortlist: rows.map((s) => s.playerId),
+      ranges: Object.fromEntries(rows.filter((s) => s.minPrice !== null || s.maxPrice !== null).map((s) => [s.playerId, { min: s.minPrice, max: s.maxPrice }])),
+    }
+  }
+
+  async shortlist(teamId: string, playerId: string, userId: string, on: boolean, range?: ShortlistRangeDto) {
     const tournamentId = await this.membership(teamId, userId)
     if (on) {
       const player = await this.prisma.player.findFirst({ where: { id: playerId, tournamentId, approved: true }, select: { id: true } })
       if (!player) throw new NotFoundException('Player not found')
-      await this.prisma.shortlistEntry.upsert({ where: { teamId_playerId: { teamId, playerId } }, create: { teamId, playerId }, update: {} })
+      // Only the ends sent are changed: starring a player keeps a range set earlier.
+      const data = {
+        ...(range?.minPrice !== undefined && { minPrice: range.minPrice }),
+        ...(range?.maxPrice !== undefined && { maxPrice: range.maxPrice }),
+      }
+      const cur = await this.prisma.shortlistEntry.findUnique({ where: { teamId_playerId: { teamId, playerId } }, select: { minPrice: true, maxPrice: true } })
+      const min = data.minPrice !== undefined ? data.minPrice : cur?.minPrice ?? null
+      const max = data.maxPrice !== undefined ? data.maxPrice : cur?.maxPrice ?? null
+      if (min !== null && max !== null && min > max) throw new BadRequestException('The lowest price can’t be more than the highest')
+      await this.prisma.shortlistEntry.upsert({ where: { teamId_playerId: { teamId, playerId } }, create: { teamId, playerId, ...data }, update: data })
     } else {
       await this.prisma.shortlistEntry.deleteMany({ where: { teamId, playerId } })
     }
-    const rows = await this.prisma.shortlistEntry.findMany({ where: { teamId }, orderBy: { createdAt: 'asc' }, select: { playerId: true } })
-    return { shortlist: rows.map((s) => s.playerId) }
+    return this.shortlistOf(teamId)
   }
 }
 
@@ -208,9 +245,10 @@ export class OwnerController {
     return this.owners.view(teamId, u.id)
   }
 
+  /** Shortlist a player; the body can also set the price range the team plans to buy them in. */
   @Put(':teamId/shortlist/:playerId')
-  add(@CurrentUser() u: AuthUser, @Param('teamId') teamId: string, @Param('playerId') playerId: string) {
-    return this.owners.shortlist(teamId, playerId, u.id, true)
+  add(@CurrentUser() u: AuthUser, @Param('teamId') teamId: string, @Param('playerId') playerId: string, @Body() range: ShortlistRangeDto) {
+    return this.owners.shortlist(teamId, playerId, u.id, true, range)
   }
 
   @Delete(':teamId/shortlist/:playerId')
