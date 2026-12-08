@@ -167,52 +167,69 @@ export function PlayerLinks({ player, qr, size = 'md', className }: { player: Pu
 }
 
 /**
- * The details the organiser picked for the big screen, as tiles. Scores (e.g. batting skill 8/10)
- * get a bar; anything else is shown as text.
+ * The details the organiser picked for the big screen, as tiles: words (batting and bowling type…) on one
+ * row and ratings (skill scores, with a bar) on the next, so numbers and text never mix in a row.
  */
 function PlayerDetails({ details, size, qr }: { details: ScreenDetail[]; size: 'md' | 'lg' | 'xl'; qr: boolean }) {
   const xl = size === 'xl'
+  const shown = details.slice(0, xl ? 10 : 6)
+  const scores = shown.filter((d) => asScore(d.value, d.max))
+  const words = shown.filter((d) => !asScore(d.value, d.max))
+  // Tile headings: large and bright enough to read from the back of the hall.
+  const heading = cn('truncate font-bold uppercase tracking-wider text-lime-glow', xl ? 'text-sm' : size === 'lg' ? 'text-xs' : 'text-[11px]')
+  const tile = cn('min-w-0 rounded-xl border border-white/10 bg-white/[0.05] text-left', xl ? 'px-3.5 py-2' : size === 'lg' ? 'px-3 py-1.5' : 'px-2.5 py-1.5')
+  // Wide cards: each group is a row of tiles that wraps only when they don't fit. Phones: a two-column grid.
+  const row = cn('gap-2', size === 'md' ? 'grid grid-cols-2' : cn('flex flex-wrap', xl ? 'justify-center lg:justify-start' : 'justify-center sm:justify-start'))
   return (
-    // Wide cards: a row of tiles that wraps only when they don't fit — text like a batting type keeps its
-    // width and score tiles share the rest. Phones use a tidy two-column grid.
-    <ul className={cn('mt-4 gap-2', size === 'md' ? 'grid grid-cols-2' : cn('flex flex-wrap', xl ? 'justify-center lg:justify-start' : 'justify-center sm:justify-start'))}>
-      {details.slice(0, xl ? 10 : 6).map((d) => {
-        const score = asScore(d.value, d.max)
-        const link = asLink(d.value)
-        // Long answers (e.g. "Partially — available for 2–3 league matches") get a full-width tile and wrap.
-        const long = !score && !link && d.value.length > 28
-        // Links: a scannable QR code when the organiser has switched that on, otherwise just the address.
-        if (link && qr) {
-          return (
-            <li key={d.key} className={cn('flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.05] text-left', xl ? 'px-3 py-2.5' : 'px-2.5 py-2')}>
-              <span className="rounded-lg bg-white p-1.5"><QRCodeSVG value={link} size={xl ? 96 : size === 'lg' ? 72 : 56} level="M" /></span>
-              <span className="min-w-0">
-                <span className={cn('block truncate font-semibold uppercase tracking-wider text-ink-400', xl ? 'text-[11px]' : 'text-[10px]')}>{d.label}</span>
-                <span className={cn('block font-semibold text-ink-100', xl ? 'text-base' : 'text-sm')}>Scan to open</span>
-              </span>
-            </li>
-          )
-        }
-        return (
-          <li key={d.key} className={cn('min-w-0 rounded-xl border border-white/10 bg-white/[0.05] text-left', long && size === 'md' && 'col-span-2', size !== 'md' && (score ? 'min-w-[7rem] max-w-[16rem] flex-1' : 'max-w-[20rem] flex-none'), xl ? 'px-3.5 py-2' : size === 'lg' ? 'px-3 py-1.5' : 'px-2.5 py-1.5')}>
-            <p className={cn('truncate font-semibold uppercase tracking-wider text-ink-400', xl ? 'text-xs' : 'text-[10px]')} title={d.label}>{d.label}</p>
-            {score ? (
-              <>
+    <div className="mt-4 space-y-2">
+      {words.length > 0 && (
+        <ul className={row}>
+          {words.map((d) => {
+            const link = asLink(d.value)
+            // Long answers (e.g. "Partially — available for 2–3 league matches") get a full-width tile and wrap.
+            const long = !link && d.value.length > 28
+            // Links: a scannable QR code when the organiser has switched that on, otherwise just the address.
+            if (link && qr) {
+              return (
+                <li key={d.key} className={cn('flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.05] text-left', xl ? 'px-3 py-2.5' : 'px-2.5 py-2')}>
+                  <span className="rounded-lg bg-white p-1.5"><QRCodeSVG value={link} size={xl ? 96 : size === 'lg' ? 72 : 56} level="M" /></span>
+                  <span className="min-w-0">
+                    <span className={cn('block', heading)}>{d.label}</span>
+                    <span className={cn('block font-semibold text-ink-100', xl ? 'text-base' : 'text-sm')}>Scan to open</span>
+                  </span>
+                </li>
+              )
+            }
+            return (
+              <li key={d.key} className={cn(tile, long && size === 'md' && 'col-span-2', size !== 'md' && 'max-w-[20rem] flex-none')}>
+                <p className={heading} title={d.label}>{d.label}</p>
+                <p className={cn('font-semibold text-ink-100', long && size === 'md' ? 'line-clamp-3' : 'truncate', xl ? 'text-lg' : 'text-sm')} title={d.value}>{size !== 'md' ? briefValue(d.value) : d.value}</p>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+      {scores.length > 0 && (
+        <ul className={row}>
+          {scores.map((d) => {
+            const score = asScore(d.value, d.max)!
+            return (
+              <li key={d.key} className={cn(tile, size !== 'md' && 'min-w-[8rem] max-w-[16rem] flex-1')}>
+                <p className={heading} title={d.label}>{d.label}</p>
                 <p className={cn('font-display font-black tabular', xl ? 'text-2xl' : 'text-lg')}>
                   {score.n}
-                  <span className="text-xs font-semibold text-ink-400">/{score.max}</span>
+                  {/* The scale, readable from a distance: "/5" next to the score. */}
+                  <span className={cn('ml-0.5 font-bold text-ink-200', xl ? 'text-lg' : 'text-sm')}>/{score.max}</span>
                 </p>
                 <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-white/10">
                   <div className="h-full rounded-full bg-lime-bright" style={{ width: `${(score.n / score.max) * 100}%` }} />
                 </div>
-              </>
-            ) : (
-              <p className={cn('font-semibold text-ink-100', long && size === 'md' ? 'line-clamp-3' : 'truncate', xl ? 'text-lg' : 'text-sm')} title={d.value}>{size !== 'md' ? briefValue(d.value) : d.value}</p>
-            )}
-          </li>
-        )
-      })}
-    </ul>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </div>
   )
 }
 
@@ -387,10 +404,11 @@ export function RecentSales({ snap, limit = 6 }: { snap: Snapshot; limit?: numbe
               <Avatar src={p.photoUrl} name={p.name} size={32} />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium">{p.name}</p>
-                <p className="flex items-center gap-1.5 truncate text-xs font-semibold" style={{ color: t?.color && tintText(t.color) }}>
+                {/* A div, not a p: the team logo is a block element, which a paragraph can't hold. */}
+                <div className="flex items-center gap-1.5 truncate text-xs font-semibold" style={{ color: t?.color && tintText(t.color) }}>
                   <Avatar src={t?.logoUrl} name={t?.shortName ?? '?'} size={16} rounded="xl" color={t?.color} />
                   <span className="truncate">{t?.name}</span>
-                </p>
+                </div>
               </div>
               <span className="font-mono text-sm font-semibold text-gold">{moneyShort(p.soldPrice, snap.tournament.currency)}</span>
             </motion.li>

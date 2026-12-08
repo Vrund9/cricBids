@@ -15,7 +15,7 @@ import { PlayerRow } from '../player-row'
  * Private to the team's owners — the organiser never sees it.
  */
 export default function OwnerShortlistPage() {
-  const { view, team, shortlist, toggle } = useOwner()
+  const { view, team, shortlist, toggle, ranges, setRange } = useOwner()
   const t = view.tournament
   const byId = useMemo(() => new Map(view.players.map((p) => [p.id, p])), [view.players])
   const teams = useMemo(() => new Map(view.teams.map((x) => [x.id, x])), [view.teams])
@@ -23,7 +23,9 @@ export default function OwnerShortlistPage() {
   const toCome = picked.filter((p) => p.status !== 'SOLD')
   const got = picked.filter((p) => p.status === 'SOLD' && p.soldTeamId === team.id)
   const lost = picked.filter((p) => p.status === 'SOLD' && p.soldTeamId !== team.id)
-  const budget = toCome.reduce((a, p) => a + basePriceOf(p, t), 0)
+  // Planned spend on who's still to come: the top of each player's range, or their base price without one.
+  const budget = toCome.reduce((a, p) => a + (ranges[p.id]?.max ?? ranges[p.id]?.min ?? basePriceOf(p, t)), 0)
+  const planned = toCome.filter((p) => ranges[p.id]).length
 
   if (!picked.length) {
     return (
@@ -32,13 +34,13 @@ export default function OwnerShortlistPage() {
         title="No players shortlisted yet"
         action={<Link href={`/owner/${team.id}/players`} className="text-sm font-semibold text-lime-glow">Browse players</Link>}
       >
-        Tap the ☆ next to a player to add them here. Your shortlist is private to your team — the organiser and other teams can’t see it.
+        Tap the ☆ next to a player to add them here, then tap the player to set the price range you plan to buy them in. Your shortlist is private to your team — the organiser and other teams can’t see it.
       </EmptyState>
     )
   }
 
   const row = (p: OwnerPlayer) => (
-    <PlayerRow key={p.id} p={p} base={basePriceOf(p, t)} currency={t.currency} soldTo={p.soldTeamId ? teams.get(p.soldTeamId) : undefined} mine={p.soldTeamId === team.id} on onToggle={() => toggle(p)} />
+    <PlayerRow key={p.id} p={p} base={basePriceOf(p, t)} currency={t.currency} soldTo={p.soldTeamId ? teams.get(p.soldTeamId) : undefined} mine={p.soldTeamId === team.id} on onToggle={() => toggle(p)} range={ranges[p.id]} onRange={(r) => setRange(p, r)} />
   )
 
   return (
@@ -46,7 +48,12 @@ export default function OwnerShortlistPage() {
       <div className="grid grid-cols-3 gap-3">
         <Summary label="Still to come" value={String(toCome.length)} />
         <Summary label="Bought" value={String(got.length)} tone="text-lime-glow" />
-        <Summary label="Base price of the rest" value={moneyShort(budget, t.currency)} tone="text-gold" hint={`Purse left ${moneyShort(team.purse, t.currency)}`} />
+        <Summary
+          label={planned ? 'Planned spend' : 'Base price of the rest'}
+          value={moneyShort(budget, t.currency)}
+          tone={budget > team.purse ? 'text-rose-hot' : 'text-gold'}
+          hint={`Purse left ${moneyShort(team.purse, t.currency)}${planned ? ` · ${planned} with a range` : ''}`}
+        />
       </div>
       <Section title="Still to come" count={toCome.length}>{toCome.map(row)}</Section>
       {got.length > 0 && <Section title="Bought by your team" count={got.length}>{got.map(row)}</Section>}
