@@ -92,7 +92,24 @@ export function ScreenSettings() {
                 <div className="mt-4 divide-y divide-white/5">
                   {group.parts.map((p) => (
                     <div key={p.key} className="py-3 first:pt-0 last:pb-0">
-                      <Switch checked={parts[p.key]} onChange={(v) => setPart(p.key, v)} label={p.label} description={p.hint} />
+                      {p.key === 'qr' ? (
+                        // Not on/off: links always show (under Player info); this picks how.
+                        <div className="flex flex-wrap items-start justify-between gap-3">
+                          <span className="min-w-0 flex-1 space-y-0.5">
+                            <span className="block text-sm font-medium text-white">{p.label}</span>
+                            <span className="block text-xs text-ink-300">{p.hint}</span>
+                          </span>
+                          <div role="radiogroup" aria-label="Show links as" className="inline-flex shrink-0 rounded-lg border border-white/10 p-0.5 text-xs font-semibold">
+                            {([[true, 'QR code'], [false, 'Link']] as const).map(([v, name]) => (
+                              <button key={name} type="button" role="radio" aria-checked={parts.qr === v} onClick={() => setPart('qr', v)} className={cn('rounded-md px-3 py-1.5', parts.qr === v ? 'bg-lime-bright text-on-accent' : 'text-ink-300 hover:text-white')}>
+                                {name}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      ) : (
+                        <Switch checked={parts[p.key]} onChange={(v) => setPart(p.key, v)} label={p.label} description={p.hint} />
+                      )}
                     </div>
                   ))}
                 </div>
@@ -101,7 +118,7 @@ export function ScreenSettings() {
 
             <Card className="p-5 sm:p-6">
               <h3 className="font-semibold">Player details</h3>
-              <p className="mt-1 text-sm text-ink-400">Styles and scores (like skill ratings) sit on the player card; everything else goes in the Player info panel beside the bidding. Long questions get a short label automatically — rename any of them below.</p>
+              <p className="mt-1 text-sm text-ink-400">Batting and bowling types and scores (like skill ratings) sit on the player card; links go under Player info; everything else goes in the Player info panel beside the bidding. Long questions get a short label automatically — rename any of them below.</p>
               <div className="mt-4 divide-y divide-white/5">
                 {fields.map((k) => {
                   const heading = columnHeading(k)

@@ -24,6 +24,8 @@ export const extraKey = (heading: string) => EXTRA_PREFIX + heading
  */
 export function shortLabel(heading: string): string {
   let s = heading.replace(/\(.*?\)/g, ' ').replace(/[?.!:*]+/g, ' ').replace(/\s+/g, ' ').trim()
+  // Forms number repeated questions ("Rate your bowling skills1"): drop a number stuck to the last word.
+  s = s.replace(/([a-z])\d+$/i, '$1')
   // A condition followed by the actual ask: keep the ask ("If …, then please tell us your dates" → the dates).
   if (/^if\b/i.test(s) && s.includes(',')) s = s.slice(s.lastIndexOf(',') + 1).trim()
   s = s
@@ -83,7 +85,7 @@ export const SCREEN_PART_GROUPS: { title: string; parts: { key: ScreenPart; labe
       { key: 'number', label: 'Player number', hint: 'The large #number badge' },
       { key: 'badges', label: 'Role & category', hint: 'Batsman, Bowler… and Cat A/B/C' },
       { key: 'basePrice', label: 'Base price', hint: 'Shown under the player’s details' },
-      { key: 'qr', label: 'Links as QR codes', hint: 'A detail that is a web link (e.g. a profile page) shows as a code people can scan' },
+      { key: 'qr', label: 'Links', hint: 'Web links (e.g. a CricHeroes profile) show under Player info — as a QR code people can scan, or as the link itself' },
     ],
   },
   {
@@ -120,15 +122,25 @@ export function asLink(value: string): string | null {
   return null
 }
 
+/** A sheet column that holds a batting or bowling type ("Please mention your batting type", "Bowler Type"). */
+export const isStyleHeading = (heading: string) => /\b(bat|batting|batsman|batter|bowl|bowler|bowling)\b.*\b(type|style|hand|arm)\d*\b|\b(type|style) of (bat|batting|bowl|bowling)/i.test(heading)
+
+/** An answer that reads as a batting or bowling type ("Right Hand Batsman", "Left-arm spin"), whatever the column is called. */
+const isStyleValue = (value: string) => /^\s*(right|left)[\s-]*(hand|handed|arm)\b/i.test(value)
+
 /**
- * Where each chosen detail goes on the big screen: the player card keeps the essentials (batting and
- * bowling style, and scores like skills ratings); everything else — availability, department, links… —
- * goes in the Player info panel beside the bidding.
+ * Where each chosen detail goes on the big screen: the player card keeps the player's cricket (batting and
+ * bowling type, and scores like skill ratings); links get their own section under Player info (as QR codes
+ * or plain addresses, per the organiser's setting); everything else — availability, department… — goes in
+ * the Player info panel beside the bidding.
  */
-export function splitDetails(details: ScreenDetail[], qr = false) {
-  const onCard = (d: ScreenDetail) => d.key === 'battingStyle' || d.key === 'bowlingStyle' || !!asScore(d.value, d.max)
-  const rest = details.filter((d) => !onCard(d))
-  // With QR codes on, links get their own Scan panel instead of a row in Player info.
-  const isQr = (d: ScreenDetail) => qr && !!asLink(d.value)
-  return { card: details.filter(onCard), info: rest.filter((d) => !isQr(d)), links: rest.filter(isQr) }
+export function splitDetails(details: ScreenDetail[]) {
+  const isLink = (d: ScreenDetail) => !!asLink(d.value)
+  const onCard = (d: ScreenDetail) =>
+    !isLink(d) && (d.key === 'battingStyle' || d.key === 'bowlingStyle' || !!asScore(d.value, d.max) || (isExtra(d.key) && (isStyleHeading(d.key.slice(EXTRA_PREFIX.length)) || isStyleValue(d.value))))
+  return {
+    card: details.filter(onCard),
+    info: details.filter((d) => !onCard(d) && !isLink(d)),
+    links: details.filter(isLink),
+  }
 }

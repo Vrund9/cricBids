@@ -4,6 +4,9 @@ const SYMBOLS: Record<string, string> = {
 
 export const CURRENCIES = Object.keys(SYMBOLS)
 
+/** How a currency reads in a picker: points auctions say so plainly. */
+export const currencyName = (c: string) => (c === 'PTS' ? 'Points (pts)' : c)
+
 export function money(value: number | null | undefined, currency = 'INR') {
   if (value === null || value === undefined) return '—'
   const sym = SYMBOLS[currency] ?? ''

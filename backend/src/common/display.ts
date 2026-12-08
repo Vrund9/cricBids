@@ -22,6 +22,8 @@ export interface DisplaySettings {
  */
 export function shortLabel(heading: string): string {
   let s = heading.replace(/\(.*?\)/g, ' ').replace(/[?.!:*]+/g, ' ').replace(/\s+/g, ' ').trim()
+  // Forms number repeated questions ("Rate your bowling skills1"): drop a number stuck to the last word.
+  s = s.replace(/([a-z])\d+$/i, '$1')
   // A condition followed by the actual ask: keep the ask ("If …, then please tell us your dates" → the dates).
   if (/^if\b/i.test(s) && s.includes(',')) s = s.slice(s.lastIndexOf(',') + 1).trim()
   s = s

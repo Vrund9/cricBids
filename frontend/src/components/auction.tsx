@@ -107,11 +107,11 @@ export function PlayerSpotlight({ player, basePrice, currency, size = 'lg', big,
 }
 
 /**
- * The rest of the player's chosen details — availability, department, dates, links… — in their own panel
- * beside the bidding, so the player card stays clean. Links become QR codes when the organiser allows it.
+ * The rest of the player's chosen details — availability, department, dates… — in their own panel beside
+ * the bidding, so the player card stays clean. Links are listed separately (PlayerLinks), right below.
  */
-export function PlayerInfo({ player, qr, size = 'md', className }: { player: PublicPlayer; qr: boolean; size?: 'md' | 'xl'; className?: string }) {
-  const info = splitDetails(player.details ?? [], qr).info
+export function PlayerInfo({ player, size = 'md', className }: { player: PublicPlayer; size?: 'md' | 'xl'; className?: string }) {
+  const info = splitDetails(player.details ?? []).info
   if (!info.length) return null
   const xl = size === 'xl'
   return (
@@ -119,50 +119,48 @@ export function PlayerInfo({ player, qr, size = 'md', className }: { player: Pub
       <h3 className="mb-3 text-xs font-semibold uppercase tracking-[0.2em] text-ink-400">Player info</h3>
       {/* One line per item: the short label on the left, the answer on the right (full text on hover). */}
       <motion.ul key={player.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="divide-y divide-white/5">
-        {info.map((d) => {
-          const link = asLink(d.value)
-          return (
-            <li key={d.key} className={cn('flex items-center justify-between gap-4', xl ? 'py-3' : 'py-2', 'first:pt-0 last:pb-0')}>
-              <span className={cn('min-w-0 shrink truncate text-ink-400', xl ? 'text-base' : 'text-sm')} title={d.label}>{d.label}</span>
-              {link && qr ? (
-                <span className="flex shrink-0 items-center gap-2">
-                  <span className={cn('text-ink-300', xl ? 'text-sm' : 'text-xs')}>Scan</span>
-                  <span className="rounded-lg bg-white p-1"><QRCodeSVG value={link} size={xl ? 88 : 64} level="M" /></span>
-                </span>
-              ) : (
-                <span className={cn('min-w-0 max-w-[60%] truncate text-right font-semibold text-ink-100', xl ? 'text-lg' : 'text-sm')} title={d.value}>
-                  {link ? link.replace(/^https?:\/\/(www\.)?/, '') : briefValue(d.value)}
-                </span>
-              )}
-            </li>
-          )
-        })}
+        {info.map((d) => (
+          <li key={d.key} className={cn('flex items-center justify-between gap-4', xl ? 'py-3' : 'py-2', 'first:pt-0 last:pb-0')}>
+            <span className={cn('min-w-0 shrink truncate text-ink-400', xl ? 'text-base' : 'text-sm')} title={d.label}>{d.label}</span>
+            <span className={cn('min-w-0 max-w-[60%] truncate text-right font-semibold text-ink-100', xl ? 'text-lg' : 'text-sm')} title={d.value}>{briefValue(d.value)}</span>
+          </li>
+        ))}
       </motion.ul>
     </Card>
   )
 }
 
 /**
- * Links (e.g. a CricHeroes profile) as large QR codes in their own panel beside Player info, so the
- * audience can scan them from their seats. Only used when the organiser turns QR codes on.
+ * The player's links (e.g. a CricHeroes profile) in their own section under Player info: large QR codes the
+ * audience can scan from their seats, or — if the organiser prefers (Settings → Screen display) — the links.
  */
-export function PlayerLinks({ player, size = 'md', className }: { player: PublicPlayer; size?: 'md' | 'xl'; className?: string }) {
-  const links = splitDetails(player.details ?? [], true).links
+export function PlayerLinks({ player, qr, size = 'md', className }: { player: PublicPlayer; qr: boolean; size?: 'md' | 'xl'; className?: string }) {
+  const links = splitDetails(player.details ?? []).links
   if (!links.length) return null
   const xl = size === 'xl'
   return (
-    <Card className={cn('flex flex-col items-center p-5 text-center', className)}>
-      <h3 className="mb-3 self-stretch text-left text-xs font-semibold uppercase tracking-[0.2em] text-ink-400">Scan</h3>
-      <motion.ul key={player.id} initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} className="flex flex-col items-center gap-4">
-        {links.map((d) => (
-          <li key={d.key} className="flex flex-col items-center">
-            <span className="rounded-2xl bg-white p-3 shadow-[0_0_40px_-10px_rgba(200,255,46,0.45)] ring-2 ring-lime-bright/60">
-              <QRCodeSVG value={asLink(d.value)!} size={xl ? 176 : 132} level="M" />
-            </span>
-            <span className={cn('mt-2.5 max-w-[12rem] truncate font-semibold text-ink-100', xl ? 'text-base' : 'text-sm')} title={d.label}>{d.label}</span>
-            <span className={cn('text-ink-400', xl ? 'text-xs' : 'text-[11px]')}>Point your phone camera</span>
-          </li>
-        ))}
+    // QR codes: a compact square box sized to the code, not a full-width panel.
+    <Card className={cn(qr ? 'w-fit p-4' : 'p-5', className)}>
+      <h3 className="mb-3 text-xs font-semibold uppercase tracking-[0.2em] text-ink-400">{qr ? 'Scan' : 'Links'}</h3>
+      <motion.ul key={player.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className={qr ? 'flex flex-wrap gap-4' : 'divide-y divide-white/5'}>
+        {links.map((d) => {
+          const url = asLink(d.value)!
+          return qr ? (
+            <li key={d.key} className="flex flex-col items-center text-center">
+              <span className="rounded-xl bg-white p-2 shadow-[0_0_30px_-10px_rgba(200,255,46,0.45)] ring-2 ring-lime-bright/60">
+                <QRCodeSVG value={url} size={xl ? 128 : 96} level="M" />
+              </span>
+              <span className={cn('mt-2 truncate font-semibold text-ink-100', xl ? 'max-w-[9rem] text-sm' : 'max-w-[7rem] text-xs')} title={d.label}>{d.label}</span>
+            </li>
+          ) : (
+            <li key={d.key} className={cn('flex items-center justify-between gap-4', xl ? 'py-3' : 'py-2', 'first:pt-0 last:pb-0')}>
+              <span className={cn('min-w-0 shrink truncate text-ink-400', xl ? 'text-base' : 'text-sm')} title={d.label}>{d.label}</span>
+              <a href={url} target="_blank" rel="noopener noreferrer" className={cn('min-w-0 max-w-[65%] truncate text-right font-semibold text-lime-glow hover:underline', xl ? 'text-lg' : 'text-sm')} title={url}>
+                {url.replace(/^https?:\/\/(www\.)?/, '')}
+              </a>
+            </li>
+          )
+        })}
       </motion.ul>
     </Card>
   )
@@ -175,9 +173,9 @@ export function PlayerLinks({ player, size = 'md', className }: { player: Public
 function PlayerDetails({ details, size, qr }: { details: ScreenDetail[]; size: 'md' | 'lg' | 'xl'; qr: boolean }) {
   const xl = size === 'xl'
   return (
-    // Wide cards: one line (up to five; more wrap) — text like a bowling style keeps its full width and score
-    // tiles share the rest. Phones use a tidy two-column grid.
-    <ul className={cn('mt-4 gap-2', size === 'md' ? 'grid grid-cols-2' : cn('flex', details.length > 5 && 'flex-wrap', xl ? 'justify-center lg:justify-start' : 'justify-center sm:justify-start'))}>
+    // Wide cards: a row of tiles that wraps only when they don't fit — text like a batting type keeps its
+    // width and score tiles share the rest. Phones use a tidy two-column grid.
+    <ul className={cn('mt-4 gap-2', size === 'md' ? 'grid grid-cols-2' : cn('flex flex-wrap', xl ? 'justify-center lg:justify-start' : 'justify-center sm:justify-start'))}>
       {details.slice(0, xl ? 10 : 6).map((d) => {
         const score = asScore(d.value, d.max)
         const link = asLink(d.value)
@@ -196,7 +194,7 @@ function PlayerDetails({ details, size, qr }: { details: ScreenDetail[]; size: '
           )
         }
         return (
-          <li key={d.key} className={cn('min-w-0 rounded-xl border border-white/10 bg-white/[0.05] text-left', long && size === 'md' && 'col-span-2', size !== 'md' && (score ? 'min-w-[7rem] flex-1' : 'max-w-[20rem] flex-none'), xl ? 'px-3.5 py-2' : size === 'lg' ? 'px-3 py-1.5' : 'px-2.5 py-1.5')}>
+          <li key={d.key} className={cn('min-w-0 rounded-xl border border-white/10 bg-white/[0.05] text-left', long && size === 'md' && 'col-span-2', size !== 'md' && (score ? 'min-w-[7rem] max-w-[16rem] flex-1' : 'max-w-[20rem] flex-none'), xl ? 'px-3.5 py-2' : size === 'lg' ? 'px-3 py-1.5' : 'px-2.5 py-1.5')}>
             <p className={cn('truncate font-semibold uppercase tracking-wider text-ink-400', xl ? 'text-xs' : 'text-[10px]')} title={d.label}>{d.label}</p>
             {score ? (
               <>
@@ -209,7 +207,7 @@ function PlayerDetails({ details, size, qr }: { details: ScreenDetail[]; size: '
                 </div>
               </>
             ) : (
-              <p className={cn('font-semibold text-ink-100', long && size === 'md' ? 'line-clamp-3' : 'truncate', xl ? 'text-lg' : 'text-sm')} title={d.value}>{long && size !== 'md' ? briefValue(d.value) : d.value}</p>
+              <p className={cn('font-semibold text-ink-100', long && size === 'md' ? 'line-clamp-3' : 'truncate', xl ? 'text-lg' : 'text-sm')} title={d.value}>{size !== 'md' ? briefValue(d.value) : d.value}</p>
             )}
           </li>
         )
