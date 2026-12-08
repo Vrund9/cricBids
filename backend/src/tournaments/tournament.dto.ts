@@ -48,11 +48,19 @@ export class CreateTournamentDto {
 
 /** Which columns the player list shows and which details the big screen shows. Keys are checked in common/display.ts. */
 export class DisplaySettingsDto {
-  @IsOptional() @IsArray() @ArrayMaxSize(40) @IsString({ each: true }) @MaxLength(70, { each: true })
+  @IsOptional() @IsArray() @ArrayMaxSize(40) @IsString({ each: true }) @MaxLength(130, { each: true })
   listColumns?: string[]
 
-  @IsOptional() @IsArray() @ArrayMaxSize(40) @IsString({ each: true }) @MaxLength(70, { each: true })
+  @IsOptional() @IsArray() @ArrayMaxSize(40) @IsString({ each: true }) @MaxLength(130, { each: true })
   screenFields?: string[]
+
+  /** On/off switches for parts of the big screen; unknown keys and non-booleans are ignored. */
+  @IsOptional() @IsObject()
+  screen?: Record<string, boolean>
+
+  /** Renamed screen labels by field key; an empty name goes back to the automatic one. */
+  @IsOptional() @IsObject()
+  labels?: Record<string, string>
 }
 
 export class UpdateTournamentDto {
@@ -179,6 +187,10 @@ export class TeamCountDto {
 }
 
 export class PlayerInputDto {
+  /** The sheet's own player number ("No"); used when free, otherwise the next free number is given */
+  @IsOptional() @IsInt() @Min(1) @Max(99999)
+  serial?: number
+
   @IsString() @MinLength(1) @MaxLength(80)
   name: string
 

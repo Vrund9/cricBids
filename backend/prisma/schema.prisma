@@ -339,6 +339,8 @@ model Player {
   serial       Int
   name         String
   role         String
+  /// The role as the sheet wrote it ("WK BAT"), when it differs from `role`; shown on screens
+  roleLabel    String?
   category     String?
   battingStyle String?
   bowlingStyle String?

@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common'
 import { PrismaService } from '../prisma/prisma.service'
 import { basePriceFor, maxBidFor, nextBidAmount, parseIncrements } from '../common/auction-rules'
 import { planInfo, PLAN_OWNER_SELECT, publicTheme } from '../common/plans'
-import { displayOf, screenDetails } from '../common/display'
+import { columnScales, displayOf, screenDetails } from '../common/display'
 
 /** Fields that are safe to show on a public screen — never phone, email or custom answers. */
 export const PUBLIC_PLAYER_SELECT = {
@@ -10,6 +10,7 @@ export const PUBLIC_PLAYER_SELECT = {
   serial: true,
   name: true,
   role: true,
+  roleLabel: true,
   category: true,
   battingStyle: true,
   bowlingStyle: true,
@@ -34,6 +35,21 @@ const RECENT_SALES = 20
 @Injectable()
 export class SnapshotService {
   constructor(private readonly prisma: PrismaService) {}
+
+  /** Rating scales per tournament, cached briefly: snapshots are rebuilt on every bid. */
+  private scaleCache = new Map<string, { at: number; sig: string; scales: Record<string, number> }>()
+
+  private async scales(tournamentId: string, fields: string[]) {
+    const extras = fields.filter((f) => f.startsWith('x:'))
+    if (!extras.length) return {}
+    const sig = extras.join('|')
+    const hit = this.scaleCache.get(tournamentId)
+    if (hit && hit.sig === sig && Date.now() - hit.at < 30_000) return hit.scales
+    const players = await this.prisma.player.findMany({ where: { tournamentId }, select: { extra: true } })
+    const scales = columnScales(players, extras)
+    this.scaleCache.set(tournamentId, { at: Date.now(), sig, scales })
+    return scales
+  }
 
   async build(tournamentId: string) {
     const t = await this.prisma.tournament.findUnique({ where: { id: tournamentId }, include: { state: true, owner: { select: PLAN_OWNER_SELECT } } })
@@ -68,6 +84,8 @@ export class SnapshotService {
       squadOf.set(p.soldTeamId!, (squadOf.get(p.soldTeamId!) ?? 0) + 1)
       spentOf.set(p.soldTeamId!, (spentOf.get(p.soldTeamId!) ?? 0) + (p.soldPrice ?? 0))
     }
+    const display = displayOf(t.displaySettings)
+    const scales = current ? await this.scales(tournamentId, display.screenFields) : {}
     const base = current ? basePriceFor(current, t) : t.basePrice
     const isLive = current?.status === 'LIVE'
     const nextBid = isLive ? nextBidAmount(state!.currentBid, base, tiers) : null
@@ -98,11 +116,12 @@ export class SnapshotService {
         liveToken: t.liveToken,
         plan: plan.plan,
         theme: publicTheme(t.theme, plan.limits),
+        screen: displayOf(t.displaySettings).screen,
       },
       round: state?.round ?? 0,
       current: current
         ? {
-            player: (({ extra: _extra, ...p }) => ({ ...p, details: screenDetails(current, displayOf(t.displaySettings).screenFields) }))(current),
+            player: (({ extra: _extra, ...p }) => ({ ...p, details: screenDetails(current, display.screenFields, scales, display.labels) }))(current),
             basePrice: base,
             currentBid: state!.currentBid,
             leadingTeamId: state!.leadingTeamId,

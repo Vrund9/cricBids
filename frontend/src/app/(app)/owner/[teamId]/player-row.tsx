@@ -18,7 +18,7 @@ export function PlayerRow({ p, base, currency, soldTo, mine, on, onToggle }: { p
       <div className="min-w-0 flex-1">
         <p className="flex flex-wrap items-center gap-2 text-sm font-semibold">
           <span className="truncate">{p.name}</span>
-          <Badge color={rm.color}>{rm.short}</Badge>
+          <Badge color={rm.color}>{p.roleLabel || rm.short}</Badge>
           {p.status === 'LIVE' && <Badge color="#ff4d6d">on the block</Badge>}
         </p>
         <p className="truncate text-xs text-ink-400">{facts || ROLE_LABEL[normRole(p.role)]}</p>
