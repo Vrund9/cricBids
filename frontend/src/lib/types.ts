@@ -112,6 +112,8 @@ export interface Player {
   serial: number
   name: string
   role: string
+  /** The role as the sheet wrote it ("WK BAT"), when it differs from `role` */
+  roleLabel?: string | null
   category?: string | null
   battingStyle?: string | null
   bowlingStyle?: string | null
@@ -209,6 +211,8 @@ export interface PublicPlayer {
   serial: number
   name: string
   role: string
+  /** The role as the sheet wrote it ("WK BAT"), when it differs from `role` */
+  roleLabel?: string | null
   category?: string | null
   battingStyle?: string | null
   bowlingStyle?: string | null
@@ -230,13 +234,22 @@ export interface ScreenDetail {
   key: string
   label: string
   value: string
+  /** For a numeric column: the scale its scores are out of (5, 10 or 100) */
+  max?: number
 }
 
 /** Player-list columns and big-screen details. Keys: a built-in field, or `x:<column heading>` from the Excel/form. */
 export interface DisplaySettings {
   listColumns: string[]
   screenFields: string[]
+  /** Which parts of the big screen and projector are shown */
+  screen: ScreenParts
+  /** The organiser's own names for fields, by key */
+  labels: Record<string, string>
 }
+
+export type ScreenPart = 'photo' | 'number' | 'badges' | 'basePrice' | 'purses' | 'bids' | 'recentBuys' | 'ticker' | 'timer' | 'viewers' | 'soldOverlay' | 'intro' | 'qr'
+export type ScreenParts = Record<ScreenPart, boolean>
 
 export interface SnapshotTeam {
   id: string
@@ -294,6 +307,8 @@ export interface Snapshot {
     liveToken: string
     plan: PlanName
     theme: ThemeConfig
+    /** Parts of the big screen the organiser has switched on (older snapshots: all on) */
+    screen?: ScreenParts
   }
   round: number
   current: null | {
@@ -325,7 +340,7 @@ export type OwnerTournament = Pick<
 export type OwnerTeam = Pick<Team, 'id' | 'name' | 'shortName' | 'color' | 'logoUrl' | 'ownerName' | 'purse' | 'sortOrder' | 'squadSize' | 'maxBid'>
 export type OwnerPlayer = Pick<
   Player,
-  'id' | 'serial' | 'name' | 'role' | 'category' | 'battingStyle' | 'bowlingStyle' | 'age' | 'city' | 'photoUrl' | 'basePrice' | 'status' | 'soldTeamId' | 'soldPrice' | 'soldAt' | 'retained' | 'approved'
+  'id' | 'serial' | 'name' | 'role' | 'roleLabel' | 'category' | 'battingStyle' | 'bowlingStyle' | 'age' | 'city' | 'photoUrl' | 'basePrice' | 'status' | 'soldTeamId' | 'soldPrice' | 'soldAt' | 'retained' | 'approved'
 >
 
 export interface OwnerView {

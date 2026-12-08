@@ -32,7 +32,7 @@ const TOURNAMENT_FIELDS = {
 } as const
 const TEAM_FIELDS = { id: true, name: true, shortName: true, color: true, logoUrl: true, ownerName: true, purse: true, sortOrder: true } as const
 const PLAYER_FIELDS = {
-  id: true, serial: true, name: true, role: true, category: true, battingStyle: true, bowlingStyle: true, age: true, city: true, photoUrl: true,
+  id: true, serial: true, name: true, role: true, roleLabel: true, category: true, battingStyle: true, bowlingStyle: true, age: true, city: true, photoUrl: true,
   basePrice: true, status: true, soldTeamId: true, soldPrice: true, soldAt: true, retained: true, approved: true,
 } as const
 

@@ -3,6 +3,7 @@ import type { Player, RegField, Team, Tournament } from './types'
 /** Player fields a spreadsheet column can be mapped to. */
 export const TARGETS = [
   { key: 'name', label: 'Player name', required: true },
+  { key: 'serial', label: 'Player number' },
   { key: 'role', label: 'Role' },
   { key: 'category', label: 'Category / Tier' },
   { key: 'phone', label: 'Mobile' },
@@ -18,6 +19,7 @@ export const TARGETS = [
 export type TargetKey = (typeof TARGETS)[number]['key'] | 'extra' | 'ignore'
 
 const SYNONYMS: Record<Exclude<TargetKey, 'extra' | 'ignore'>, string[]> = {
+  serial: ['no', 'sr no', 's no', 'sr', 'serial', 'serial no', 'serial number', 'player no', 'player number', 'player id', 'reg no', 'registration no', 'number', 'id', '#'],
   name: ['name', 'player name', 'full name', 'player', 'your name', 'name of player', 'player full name', 'name of the player', 'players name'],
   role: ['role', 'playing role', 'specialization', 'specialisation', 'speciality', 'skill', 'player type', 'player role', 'type', 'expertise'],
   category: ['category', 'tier', 'grade', 'group', 'pool', 'set', 'class', 'level'],
@@ -31,15 +33,17 @@ const SYNONYMS: Record<Exclude<TargetKey, 'extra' | 'ignore'>, string[]> = {
   basePrice: ['base price', 'base', 'price', 'reserve price', 'starting price', 'base amount'],
 }
 
-const IGNORE = ['', 'timestamp', 'sr no', 'sr', 's no', 'serial', 'serial no', 'no', 'id', '#', 'email address for receipt']
+// Numbering columns ("No", "Sr No", "#") are kept as the player number, so a sheet's own numbers show on screen.
+const IGNORE = ['', 'timestamp', 'email address for receipt']
 
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
 
 /**
- * Ratings like "Bat skills", "Bowling rating" or "Fielding score": always their own column, never a
- * player field — "skill" alone means role, and a column of 5–10 scores would otherwise look like ages.
+ * Ratings like "Bat skills", "Bowling rating" or "Fielding score", and jersey details: always their own
+ * column, never a player field — "skill" alone means role, and numbers like 5–10 or a jersey number of
+ * 18 would otherwise look like ages.
  */
-const isStatHeader = (n: string) => n.includes(' ') && /\b(skills?|ratings?|scores?|stats?|points?)\b/.test(n)
+const isStatHeader = (n: string) => (n.includes(' ') && /\b(skills?|ratings?|scores?|stats?|points?)\b/.test(n)) || /\bjersey\b/.test(n)
 
 /** How a column was matched, so the import screen can say how sure it is. */
 export type MatchHow = 'exact' | 'similar' | 'content' | 'remembered' | 'none'
@@ -132,13 +136,23 @@ export function autoMap(headers: string[], rows: Record<string, unknown>[] = [])
     }
   }
 
+  // A bare "#" heading is a numbering column; it normalises to nothing, so it's matched here.
+  for (const h of headers) {
+    if (!mapping[h] && h.trim() === '#' && !used.has('serial')) {
+      mapping[h] = 'serial'
+      how[h] = 'exact'
+      used.add('serial')
+    }
+  }
+
   const scores: { header: string; key: FieldKey; score: number }[] = []
   for (const h of headers) {
     if (mapping[h] || isStatHeader(norm(h))) continue
     const n = norm(h)
     for (const [key, syns] of Object.entries(SYNONYMS) as [FieldKey, string[]][]) {
       const score = Math.max(...syns.map((syn) => headerScore(n, syn)))
-      if (score >= 35) scores.push({ header: h, key, score })
+      // Player number only from an exact heading, so "Jersey No" or "Mobile number" never become it.
+      if (key === 'serial' ? score === 100 : score >= 35) scores.push({ header: h, key, score })
     }
   }
   scores.sort((a, b) => b.score - a.score)
@@ -215,7 +229,10 @@ export function toPlayers(rows: Record<string, unknown>[], mapping: Record<strin
       const v = raw instanceof Date ? raw.toISOString().slice(0, 10) : String(raw ?? '').trim()
       if (!v || target === 'ignore') continue
       if (target === 'extra') extra[header.slice(0, 60)] = v.slice(0, 500)
-      else if (target === 'age' || target === 'basePrice') {
+      else if (target === 'serial') {
+        const n = Number(v)
+        if (Number.isInteger(n) && n >= 1 && n <= 99999) p.serial = n
+      } else if (target === 'age' || target === 'basePrice') {
         const n = Math.round(Number(v.replace(/[^0-9.]/g, '')))
         if (Number.isFinite(n) && n > 0 && (target !== 'age' || (n >= 5 && n <= 90))) p[target] = n
       } else p[target] = v.slice(0, target === 'photoUrl' ? 1000 : 120)

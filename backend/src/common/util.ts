@@ -59,11 +59,21 @@ export const ROLES = ['Batsman', 'Bowler', 'All-rounder', 'Wicket-keeper'] as co
 export function normalizeRole(raw?: string | null): string {
   const v = (raw || '').toLowerCase().replace(/[^a-z]/g, '')
   if (!v) return 'All-rounder'
-  if (v.includes('wk') || v.includes('keep')) return 'Wicket-keeper'
+  // "All Rounder + WK" is an all-rounder who can also keep, so all-rounder wins over keeper.
   if (v.includes('all') || v === 'ar') return 'All-rounder'
+  if (v.includes('wk') || v.includes('keep')) return 'Wicket-keeper'
   if (v.includes('bowl')) return 'Bowler'
   if (v.includes('bat')) return 'Batsman'
   return raw!.trim().slice(0, 40)
+}
+
+/**
+ * The role exactly as the organiser's sheet wrote it ("WK BAT", "Batter/WK"), when that differs from
+ * the standard role. Screens show this; the standard role still drives colours, analysis and filters.
+ */
+export function roleLabel(raw?: string | null): string | null {
+  const v = (raw || '').trim().replace(/\s+/g, ' ').slice(0, 40)
+  return v && v !== normalizeRole(v) ? v : null
 }
 
 /**

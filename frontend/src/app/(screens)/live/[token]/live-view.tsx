@@ -7,7 +7,8 @@ import { AnimatePresence, motion } from 'motion/react'
 import { CalendarDays, Crown, Maximize2, Minimize2, MonitorPlay, Pause, Projector, Trophy, Users, Volume2, VolumeX } from 'lucide-react'
 import { LogoMark } from '@/components/brand'
 import { Avatar, Card } from '@/components/ui'
-import { BidDisplay, BidHistory, ConnIndicator, HammerOverlay, LiveDot, PlayerSpotlight, PurseBoard, RecentSales, TeamPurses } from '@/components/auction'
+import { BidDisplay, BidHistory, ConnIndicator, HammerOverlay, LiveDot, PlayerInfo, PlayerLinks, PlayerSpotlight, PurseBoard, RecentSales, TeamPurses } from '@/components/auction'
+import { screenParts, splitDetails } from '@/lib/display'
 import { RoleAura, RoleIntro, useAuctionAudio } from '@/components/effects'
 import { unlock } from '@/lib/sound'
 import { themeStyle } from '@/lib/themes'
@@ -148,7 +149,13 @@ export function LiveView({ token, initial, projector: startProjector = false }: 
 
   const t = snap.tournament
   const running = t.status === 'LIVE' || t.status === 'PAUSED'
+  // What the organiser has switched on for this screen (Settings → Screen display); changes arrive live.
+  const parts = screenParts(t.screen)
   const desk = projector || wide
+  // Wide screens move the player's extra details into a Player info panel beside the bidding.
+  const extra = desk && snap.current ? splitDetails(snap.current.player.details ?? [], parts.qr) : null
+  const hasInfo = !!extra && (extra.info.length > 0 || extra.links.length > 0)
+  const sideColumn = (!!snap.current && parts.bids) || parts.recentBuys || hasInfo
   // Results and squads are long lists, so they scroll; everything else has to fit the screen.
   const fit = projector && tab !== 'squads' && t.status !== 'COMPLETED'
   const { ref: stageRef, zoom } = useStageZoom(projector, fit, `${t.status}|${snap.current?.player.id ?? ''}|${tab}`)
@@ -171,7 +178,7 @@ export function LiveView({ token, initial, projector: startProjector = false }: 
           </div>
           {t.status === 'LIVE' && <LiveDot />}
           {t.status === 'PAUSED' && <LiveDot label="PAUSED" color="#ffb020" />}
-          <div className="hidden sm:block"><ConnIndicator conn={conn} viewers={viewers} /></div>
+          <div className="hidden sm:block"><ConnIndicator conn={conn} viewers={parts.viewers ? viewers : undefined} /></div>
           <button onClick={toggleSound} className="rounded-xl p-2 text-ink-300 hover:bg-white/5 hover:text-white" aria-label={sound ? 'Mute sounds' : 'Turn on sounds'}>
             {sound ? <Volume2 className="h-5 w-5" /> : <VolumeX className="h-5 w-5" />}
           </button>
@@ -210,10 +217,13 @@ export function LiveView({ token, initial, projector: startProjector = false }: 
           <>
           {/* Wide screens: every purse in a couple of rows above the auction, never in a scrolling list. */}
           {/* Projector view: same layout at any OS scaling, so no breakpoint can drop it to the phone tabs. */}
-          <div className={projector ? 'mb-5' : 'mb-6 hidden lg:block'}>
-            <PurseBoard snap={snap} highlightId={snap.current?.leadingTeamId} className={projector ? 'grid-cols-[repeat(auto-fit,minmax(170px,1fr))]' : 'grid-cols-[repeat(auto-fill,minmax(150px,1fr))]'} />
-          </div>
-          <div className={cn('grid', projector ? 'grid-cols-[minmax(0,1.65fr)_minmax(340px,1fr)] gap-5' : 'gap-6 lg:grid-cols-[minmax(0,1.65fr)_minmax(340px,1fr)]')}>
+          {parts.purses && (
+            <div className={projector ? 'mb-5' : 'mb-6 hidden lg:block'}>
+              <PurseBoard snap={snap} highlightId={snap.current?.leadingTeamId} className={projector ? 'grid-cols-[repeat(auto-fit,minmax(170px,1fr))]' : 'grid-cols-[repeat(auto-fill,minmax(150px,1fr))]'} />
+            </div>
+          )}
+          {/* With the bidding list and recent buys both off, the player and bid take the full width. */}
+          <div className={cn('grid', projector ? cn('gap-5', sideColumn && 'grid-cols-[minmax(0,1.65fr)_minmax(340px,1fr)]') : cn('gap-6', sideColumn && 'lg:grid-cols-[minmax(0,1.65fr)_minmax(340px,1fr)]'))}>
             <section className={cn(projector ? 'space-y-5' : 'space-y-6', !projector && tab !== 'live' && 'hidden lg:block')}>
               {t.status === 'PAUSED' && (
                 <div className="flex items-center gap-3 rounded-2xl border border-gold/30 bg-gold/10 px-5 py-3 text-gold">
@@ -225,39 +235,50 @@ export function LiveView({ token, initial, projector: startProjector = false }: 
                   <Card className={cn('relative overflow-hidden', projector ? 'p-7' : 'p-5 sm:p-8')}>
                     <RoleAura role={snap.current.player.role} />
                     <AnimatePresence mode="wait">
-                      <PlayerSpotlight key={snap.current.player.id} player={snap.current.player} basePrice={snap.current.basePrice} currency={t.currency} size={desk ? 'xl' : 'md'} big={desk && bigPhoto} onToggleBig={desk ? toggleBigPhoto : undefined} />
+                      <PlayerSpotlight key={snap.current.player.id} player={snap.current.player} basePrice={snap.current.basePrice} currency={t.currency} size={desk ? 'xl' : 'md'} big={desk && bigPhoto} onToggleBig={desk && parts.photo ? toggleBigPhoto : undefined} parts={parts} infoOutside={desk} />
                     </AnimatePresence>
                   </Card>
-                  <BidDisplay snap={snap} skew={skew} size={desk ? 'xl' : 'md'} />
+                  <BidDisplay snap={snap} skew={skew} size={desk ? 'xl' : 'md'} timer={parts.timer} />
                 </>
               ) : (
                 <RoundBreak snap={snap} />
               )}
             </section>
             <aside className={cn(projector ? 'space-y-5' : 'space-y-6', !projector && tab === 'live' && 'hidden lg:block')}>
-              {snap.current && (
+              {/* Player info and, when QR codes are on, a Scan panel for links side by side. */}
+              {hasInfo && snap.current && (
+                <div className={cn('grid gap-5', extra!.info.length && extra!.links.length ? 'grid-cols-[minmax(0,1fr)_auto]' : 'grid-cols-1')}>
+                  {extra!.info.length > 0 && <PlayerInfo player={snap.current.player} qr={parts.qr} size={projector ? 'xl' : 'md'} />}
+                  {extra!.links.length > 0 && <PlayerLinks player={snap.current.player} size={projector ? 'xl' : 'md'} />}
+                </div>
+              )}
+              {snap.current && parts.bids && (
                 <Card className="p-5">
                   <h3 className="mb-3 text-xs font-semibold uppercase tracking-[0.2em] text-ink-400">Bidding</h3>
                   <BidHistory snap={snap} limit={6} />
                 </Card>
               )}
-              <Card className={cn('p-5', projector ? 'hidden' : 'lg:hidden')}>
-                <h3 className="mb-3 text-xs font-semibold uppercase tracking-[0.2em] text-ink-400">Team purses</h3>
-                <TeamPurses snap={snap} compact highlightId={snap.current?.leadingTeamId} />
-              </Card>
-              <Card className="p-5">
-                <h3 className="mb-3 text-xs font-semibold uppercase tracking-[0.2em] text-ink-400">Recent buys</h3>
-                <RecentSales snap={snap} />
-              </Card>
+              {parts.purses && (
+                <Card className={cn('p-5', projector ? 'hidden' : 'lg:hidden')}>
+                  <h3 className="mb-3 text-xs font-semibold uppercase tracking-[0.2em] text-ink-400">Team purses</h3>
+                  <TeamPurses snap={snap} compact highlightId={snap.current?.leadingTeamId} />
+                </Card>
+              )}
+              {parts.recentBuys && (
+                <Card className="p-5">
+                  <h3 className="mb-3 text-xs font-semibold uppercase tracking-[0.2em] text-ink-400">Recent buys</h3>
+                  <RecentSales snap={snap} />
+                </Card>
+              )}
             </aside>
           </div>
           </>
         )}
       </main>
 
-      {running && snap.sold.length > 0 && tab !== 'squads' && <SalesTicker snap={snap} docked={projector} />}
-      <RoleIntro snap={snap} sound={sound} compact={!desk} />
-      <HammerOverlay snap={snap} />
+      {parts.ticker && running && snap.sold.length > 0 && tab !== 'squads' && <SalesTicker snap={snap} docked={projector} />}
+      {parts.intro && <RoleIntro snap={snap} sound={sound} compact={!desk} />}
+      {parts.soldOverlay && <HammerOverlay snap={snap} />}
       <footer className={cn('relative z-10 pb-20 pt-4 text-center text-xs text-ink-500', projector && 'hidden')}>
         {!t.theme?.hideBranding && (
           <>
