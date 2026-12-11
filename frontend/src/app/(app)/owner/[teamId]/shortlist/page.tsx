@@ -5,9 +5,12 @@ import { useMemo } from 'react'
 import { Star } from 'lucide-react'
 import { basePriceOf } from '@/components/team-squad'
 import { Card, EmptyState } from '@/components/ui'
+import { exportOwnerList } from '@/lib/excel'
 import { moneyShort } from '@/lib/format'
+import { useOwnerColumns } from '@/lib/owner-columns'
 import type { OwnerPlayer } from '@/lib/types'
 import { useOwner } from '../frame'
+import { ColumnsMenu, ExportButtons } from '../list-tools'
 import { PlayerRow } from '../player-row'
 
 /**
@@ -20,6 +23,7 @@ export default function OwnerShortlistPage() {
   const byId = useMemo(() => new Map(view.players.map((p) => [p.id, p])), [view.players])
   const teams = useMemo(() => new Map(view.teams.map((x) => [x.id, x])), [view.teams])
   const picked = [...shortlist].map((id) => byId.get(id)).filter(Boolean) as OwnerPlayer[]
+  const cols = useOwnerColumns(team.id, view.players)
   const toCome = picked.filter((p) => p.status !== 'SOLD')
   const got = picked.filter((p) => p.status === 'SOLD' && p.soldTeamId === team.id)
   const lost = picked.filter((p) => p.status === 'SOLD' && p.soldTeamId !== team.id)
@@ -40,11 +44,18 @@ export default function OwnerShortlistPage() {
   }
 
   const row = (p: OwnerPlayer) => (
-    <PlayerRow key={p.id} p={p} base={basePriceOf(p, t)} currency={t.currency} soldTo={p.soldTeamId ? teams.get(p.soldTeamId) : undefined} mine={p.soldTeamId === team.id} on onToggle={() => toggle(p)} range={ranges[p.id]} onRange={(r) => setRange(p, r)} />
+    <PlayerRow key={p.id} p={p} base={basePriceOf(p, t)} currency={t.currency} soldTo={p.soldTeamId ? teams.get(p.soldTeamId) : undefined} mine={p.soldTeamId === team.id} on onToggle={() => toggle(p)} range={ranges[p.id]} onRange={(r) => setRange(p, r)} columns={cols.columns} />
   )
 
   return (
     <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-end gap-3">
+        <ColumnsMenu all={cols.all} chosen={cols.chosen} onToggle={cols.toggle} onShowAll={cols.showAll} onReset={cols.reset} />
+        <ExportButtons
+          pdfHref={`/owner-report/${team.id}?list=shortlist`}
+          onExcel={() => exportOwnerList('shortlist', picked, { tournament: t, team, teams: view.teams, ranges, basePrice: (p) => basePriceOf(p, t) })}
+        />
+      </div>
       <div className="grid grid-cols-3 gap-3">
         <Summary label="Still to come" value={String(toCome.length)} />
         <Summary label="Bought" value={String(got.length)} tone="text-lime-glow" />

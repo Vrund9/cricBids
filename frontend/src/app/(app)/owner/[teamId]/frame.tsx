@@ -4,12 +4,11 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { ArrowLeft, ExternalLink, Shield, Star, Users, X } from 'lucide-react'
+import { ArrowLeft, ExternalLink, Shield, Star, Users, Wallet, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { Avatar, EmptyState, PageLoader, StatusBadge } from '@/components/ui'
 import { LocalDate } from '@/components/local-date'
 import { api } from '@/lib/api'
-import { useAuth } from '@/lib/auth'
 import { moneyShort } from '@/lib/format'
 import { useLiveAuction, type ConnState } from '@/lib/live'
 import type { OwnerPlayer, OwnerTeam, OwnerView, ShortlistRange, Snapshot } from '@/lib/types'
@@ -40,6 +39,7 @@ const TABS = [
   { href: '', label: 'My team', icon: Shield },
   { href: '/players', label: 'Players', icon: Users },
   { href: '/shortlist', label: 'Shortlist', icon: Star },
+  { href: '/balance', label: 'Balance sheet', icon: Wallet },
 ]
 
 /** A team owner's area for one team: their squad and analysis, the player list, and their shortlist. */
@@ -124,18 +124,15 @@ export function OwnerFrame({ teamId, children }: { teamId: string; children: Rea
 
 function Header({ teamId }: { teamId: string }) {
   const { view, team, shortlist } = useOwner()
-  const { user } = useAuth()
   const pathname = usePathname()
   const base = `/owner/${teamId}`
   const t = view.tournament
   return (
     <div className="border-b border-white/5 bg-ink-900/40">
       <div className="mx-auto max-w-7xl px-4 pt-6 sm:px-6">
-        {(user?.ownerTeams ?? 0) > 1 && (
-          <Link href="/owner" className="mb-3 inline-flex items-center gap-1 text-xs text-ink-400 hover:text-white">
-            <ArrowLeft className="h-3.5 w-3.5" /> My teams
-          </Link>
-        )}
+        <Link href="/owner" className="mb-3 inline-flex items-center gap-1 text-xs text-ink-400 hover:text-white">
+          <ArrowLeft className="h-3.5 w-3.5" /> My teams
+        </Link>
         <div className="flex items-center gap-4">
           <Avatar src={team.logoUrl} name={team.shortName} size={52} rounded="xl" color={team.color} />
           <div className="min-w-0">
@@ -149,7 +146,9 @@ function Header({ teamId }: { teamId: string }) {
               {t.venue ? ` · ${t.venue}` : ''}
             </p>
           </div>
+          <PurseStrip className="ml-auto hidden md:flex" />
         </div>
+        <PurseStrip className="mt-4 flex md:hidden" />
         <nav className="no-scrollbar -mb-px mt-5 flex gap-1 overflow-x-auto sm:mt-6" aria-label="Team sections">
           {TABS.map((tab) => {
             const href = base + tab.href
@@ -234,5 +233,34 @@ function ShortlistAlert() {
         </motion.div>
       )}
     </AnimatePresence>
+  )
+}
+
+/** The team's total purse, spent and remaining — live during the auction, on every tab of the owner's area. */
+function PurseStrip({ className }: { className?: string }) {
+  const { view, team, snap } = useOwner()
+  const t = view.tournament
+  // The live snapshot moves the moment a player is sold; the team record catches up a moment later.
+  const live = snap?.teams.find((x) => x.id === team.id)
+  const remaining = live?.purse ?? team.purse
+  const spent = t.teamPurse - remaining
+  const running = t.status === 'LIVE' || t.status === 'PAUSED'
+  const cell = (label: string, value: number, tone?: string) => (
+    <div className="min-w-0 flex-1 px-3 py-2 text-center md:flex-none md:px-4">
+      <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-400">{label}</p>
+      <p className={cn('font-display text-lg font-black tabular sm:text-xl', tone)}>{moneyShort(value, t.currency)}</p>
+    </div>
+  )
+  return (
+    <div className={cn('items-stretch divide-x divide-white/10 rounded-xl border border-white/10 bg-white/[0.03]', className)} aria-label="Purse">
+      {running && (
+        <span className="flex items-center px-3" title="Updates live">
+          <span className="h-2 w-2 animate-pulse rounded-full bg-rose-hot" />
+        </span>
+      )}
+      {cell('Total purse', t.teamPurse)}
+      {cell('Spent', spent, 'text-gold')}
+      {cell('Remaining', remaining, 'text-lime-glow')}
+    </div>
   )
 }
