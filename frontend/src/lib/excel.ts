@@ -1,4 +1,4 @@
-import type { Player, RegField, Team, Tournament } from './types'
+import type { OwnerPlayer, Player, RegField, ShortlistRange, Team, Tournament } from './types'
 
 /** Player fields a spreadsheet column can be mapped to. */
 export const TARGETS = [
@@ -369,4 +369,57 @@ function uniqueSheet(wb: { SheetNames: string[] }, name: string) {
 
 function safeName(s: string) {
   return s.replace(/[^a-z0-9]+/gi, '_').replace(/^_|_$/g, '') || 'auction'
+}
+
+/** Every team's balance sheet: a summary sheet, then one sheet per team (starting purse, each player paid for, balance). */
+export async function exportBalanceSheets(players: Player[], teams: Team[], tournament: Pick<Tournament, 'name' | 'teamPurse'>) {
+  const { buildLedger } = await import('./ledger')
+  const XLSX = await import('xlsx')
+  const wb = XLSX.utils.book_new()
+  const ledgers = teams.map((t) => ({ t, l: buildLedger(t.id, t.purse, players, tournament.teamPurse) }))
+  XLSX.utils.book_append_sheet(
+    wb,
+    sheet(XLSX, ledgers.map(({ t, l }) => ({ Team: t.name, 'Total purse': l.opening, Spent: l.spent, Remaining: l.remaining, Players: l.entries.length }))),
+    'Summary',
+  )
+  for (const { t, l } of ledgers) {
+    const rows = [
+      { '#': '', Item: 'Starting purse', Type: '', Amount: l.opening, Balance: l.opening },
+      ...l.entries.map((e, i) => ({ '#': i + 1, Item: e.player.name, Type: e.kind, Amount: -e.amount, Balance: e.balance })),
+      ...(l.adjustment ? [{ '#': '', Item: 'Other purse changes', Type: '', Amount: l.adjustment, Balance: l.remaining }] : []),
+      { '#': '', Item: 'Remaining purse', Type: '', Amount: -l.spent, Balance: l.remaining },
+    ]
+    const sheetName = t.name.replace(/[\\/?*[\]:]/g, '').slice(0, 31) || t.shortName
+    XLSX.utils.book_append_sheet(wb, sheet(XLSX, rows), uniqueSheet(wb, sheetName))
+  }
+  XLSX.writeFile(wb, `${safeName(tournament.name)}_balance_sheets.xlsx`)
+}
+
+/**
+ * A team owner's player list or shortlist as a spreadsheet: every detail the organiser shared (not just
+ * the columns on screen), where each player went, and — for the shortlist — the team's target range.
+ */
+export async function exportOwnerList(
+  kind: 'players' | 'shortlist',
+  players: OwnerPlayer[],
+  ctx: { tournament: { name: string }; team: { name: string }; teams: { id: string; name: string }[]; ranges: Record<string, ShortlistRange>; basePrice: (p: OwnerPlayer) => number },
+) {
+  const { ownerColumns, columnValue } = await import('./owner-columns')
+  const XLSX = await import('xlsx')
+  const cols = ownerColumns(players)
+  const teamName = new Map(ctx.teams.map((t) => [t.id, t.name]))
+  const rows = players.map((p) => ({
+    '#': p.serial,
+    Player: p.name,
+    Role: p.roleLabel || p.role,
+    ...Object.fromEntries(cols.map((c) => [c.label, columnValue(p, c.key)])),
+    Status: p.status === 'SOLD' ? 'Sold' : p.status === 'UNSOLD' ? 'Unsold' : p.status === 'LIVE' ? 'On the block' : 'Available',
+    'Base price': ctx.basePrice(p),
+    'Sold to': p.soldTeamId ? teamName.get(p.soldTeamId) ?? '' : '',
+    'Sold price': p.soldPrice ?? '',
+    ...(kind === 'shortlist' ? { 'Target from': ctx.ranges[p.id]?.min ?? '', 'Target up to': ctx.ranges[p.id]?.max ?? '' } : {}),
+  }))
+  const wb = XLSX.utils.book_new()
+  XLSX.utils.book_append_sheet(wb, sheet(XLSX, rows.length ? rows : [{ Player: 'No players' }]), kind === 'shortlist' ? 'Shortlist' : 'Players')
+  XLSX.writeFile(wb, `${safeName(ctx.team.name)}_${kind}.xlsx`)
 }

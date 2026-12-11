@@ -144,3 +144,14 @@ export function splitDetails(details: ScreenDetail[]) {
     links: details.filter(isLink),
   }
 }
+
+/** A link shown in little space: "cricheroes.com/…" instead of the whole address. */
+export function linkLabel(url: string) {
+  try {
+    const u = new URL(url)
+    const host = u.hostname.replace(/^www\./, '')
+    return u.pathname.length > 1 ? `${host}/…` : host
+  } catch {
+    return url
+  }
+}

@@ -6,7 +6,7 @@ import { toast } from 'sonner'
 import { Avatar, Button, Card, Field, Input, Switch } from '@/components/ui'
 import { api, uploadImage } from '@/lib/api'
 import { useImageCrop } from '@/components/image-crop'
-import { useAuth } from '@/lib/auth'
+import { isOwnerOnly, useAuth } from '@/lib/auth'
 import type { User } from '@/lib/types'
 
 export default function ProfilePage() {
@@ -75,7 +75,8 @@ export default function ProfilePage() {
           <Button type="submit" loading={saving}>Save profile</Button>
         </form>
       </Card>
-      <Card className="p-6">
+      {/* Result pictures are made by organisers; team owners who don't run auctions have none. */}
+      {!isOwnerOnly(user) && <Card className="p-6">
         <p className="font-semibold">Share images</p>
         <p className="mb-4 text-sm text-ink-400">The top buys and squad pictures on each tournament’s Results tab.</p>
         <Switch
@@ -84,7 +85,7 @@ export default function ProfilePage() {
           label="Show prices"
           description="Each player’s sold price under their photo, and the total spent."
         />
-      </Card>
+      </Card>}
     </div>
   )
 }
