@@ -1,7 +1,6 @@
 'use client'
 
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { ChevronRight, Shield, Star } from 'lucide-react'
 import { toast } from 'sonner'
@@ -12,24 +11,19 @@ import { useAuth } from '@/lib/auth'
 import { moneyShort } from '@/lib/format'
 import type { OwnedTeamSummary } from '@/lib/types'
 
-/** Teams this account owns. An owner of a single team goes straight to it. */
+/** Teams this account owns, as tiles — even a single team: the owner taps it to open the team. */
 export default function MyTeamsPage() {
   const { user } = useAuth()
-  const router = useRouter()
   const [teams, setTeams] = useState<OwnedTeamSummary[] | null>(null)
-  const ownsTournaments = (user?.auctionsCreated ?? 0) > 0
 
   useEffect(() => {
     api<OwnedTeamSummary[]>('/owner/teams')
-      .then((list) => {
-        if (list.length === 1 && !ownsTournaments) router.replace(`/owner/${list[0].id}`)
-        else setTeams(list)
-      })
+      .then(setTeams)
       .catch((e) => {
         toast.error((e as Error).message)
         setTeams([])
       })
-  }, [router, ownsTournaments])
+  }, [])
 
   if (!teams) return <PageLoader />
 

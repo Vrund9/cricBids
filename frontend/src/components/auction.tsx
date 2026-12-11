@@ -390,27 +390,29 @@ export function PurseBoard({ snap, highlightId, className, teamHref }: { snap: S
   )
 }
 
-export function RecentSales({ snap, limit = 6 }: { snap: Snapshot; limit?: number }) {
+/** The latest sales, newest first. `xl` is the projector size: big enough to read from the back of the hall. */
+export function RecentSales({ snap, limit = 6, size = 'md' }: { snap: Snapshot; limit?: number; size?: 'md' | 'xl' }) {
   const teams = useMemo(() => new Map(snap.teams.map((t) => [t.id, t])), [snap.teams])
   const sales = snap.sold.slice(0, limit)
-  if (!sales.length) return <p className="py-4 text-center text-sm text-ink-400">No buys yet</p>
+  const xl = size === 'xl'
+  if (!sales.length) return <p className={cn('py-4 text-center text-ink-400', xl ? 'text-base' : 'text-sm')}>No buys yet</p>
   return (
-    <ul className="space-y-2">
+    <ul className={xl ? 'space-y-3' : 'space-y-2'}>
       <AnimatePresence initial={false}>
         {sales.map((p) => {
           const t = teams.get(p.soldTeamId!)
           return (
-            <motion.li key={p.id} initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} className="flex items-center gap-3">
-              <Avatar src={p.photoUrl} name={p.name} size={32} />
+            <motion.li key={p.id} initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} className={cn('flex items-center', xl ? 'gap-4' : 'gap-3')}>
+              <Avatar src={p.photoUrl} name={p.name} size={xl ? 48 : 32} />
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium">{p.name}</p>
+                <p className={cn('truncate', xl ? 'text-xl font-semibold' : 'text-sm font-medium')}>{p.name}</p>
                 {/* A div, not a p: the team logo is a block element, which a paragraph can't hold. */}
-                <div className="flex items-center gap-1.5 truncate text-xs font-semibold" style={{ color: t?.color && tintText(t.color) }}>
-                  <Avatar src={t?.logoUrl} name={t?.shortName ?? '?'} size={16} rounded="xl" color={t?.color} />
+                <div className={cn('flex items-center truncate font-semibold', xl ? 'gap-2 text-base' : 'gap-1.5 text-xs')} style={{ color: t?.color && tintText(t.color) }}>
+                  <Avatar src={t?.logoUrl} name={t?.shortName ?? '?'} size={xl ? 22 : 16} rounded="xl" color={t?.color} />
                   <span className="truncate">{t?.name}</span>
                 </div>
               </div>
-              <span className="font-mono text-sm font-semibold text-gold">{moneyShort(p.soldPrice, snap.tournament.currency)}</span>
+              <span className={cn('shrink-0 font-mono font-semibold text-gold', xl ? 'text-2xl font-bold' : 'text-sm')}>{moneyShort(p.soldPrice, snap.tournament.currency)}</span>
             </motion.li>
           )
         })}

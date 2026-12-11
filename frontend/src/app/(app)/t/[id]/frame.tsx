@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { useEffect } from 'react'
 import { motion } from 'motion/react'
-import { ArrowLeft, Crown, Gavel, LayoutDashboard, ListChecks, Shield, Trophy, Users } from 'lucide-react'
+import { ArrowLeft, Crown, Gavel, LayoutDashboard, ListChecks, Shield, Trophy, Users, Wallet } from 'lucide-react'
 import { UpgradeProvider } from '@/components/upgrade'
 import { TournamentProvider, useTournament } from '@/components/tournament-context'
 import { Avatar, EmptyState, PageLoader, StatusBadge } from '@/components/ui'
@@ -21,6 +21,7 @@ const TABS = [
   { href: '/setup', label: 'Auction rules', short: 'Rules', icon: ListChecks },
   { href: '/auction', label: 'Control room', short: 'Auction', icon: Gavel, beforeDone: true },
   { href: '/results', label: 'Results', short: 'Results', icon: Trophy },
+  { href: '/balance', label: 'Balance sheet', short: 'Balance', icon: Wallet },
 ]
 
 /** Pages that make no sense after the auction: they redirect to the overview. */

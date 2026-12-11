@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { BadgeIndianRupee, Compass, Info, LayoutGrid, LogOut, Route, Settings, Shield, ShieldCheck, TriangleAlert, X } from 'lucide-react'
 import { Logo } from './brand'
-import { Avatar, PageLoader } from './ui'
+import { Avatar, Button, Modal, PageLoader } from './ui'
 import { resetTours } from './tour'
 import { ThemeToggle } from './theme-toggle'
 import { SetPasswordGate } from './set-password'
@@ -64,6 +64,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const { user, loading, setUser } = useRequireAuth()
   const router = useRouter()
   const [menu, setMenu] = useState(false)
+  const [leaving, setLeaving] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const close = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && setMenu(false)
@@ -115,7 +116,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 {menu && (
                   <motion.div role="menu" initial={{ opacity: 0, y: -6, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -6, scale: 0.97 }} className="absolute right-0 mt-2 w-56 rounded-2xl border border-white/10 bg-ink-800 p-1.5 shadow-2xl">
                     <div className="px-3 py-2 text-xs text-ink-400">{user.email}</div>
-                    <Link href="/account/theme" onClick={() => setMenu(false)} className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm hover:bg-white/5">
+                    <Link href={ownerOnly ? '/account' : '/account/theme'} onClick={() => setMenu(false)} className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm hover:bg-white/5">
                       <Settings className="h-4 w-4" /> Settings
                     </Link>
                     {!ownerOnly && (
@@ -146,10 +147,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     )}
                     <button
                       onClick={() => {
-                        // Clear the session and land on the home page. Leaving with a full page load
-                        // (instead of clearing `user` first) stops the auth guard bouncing to /login.
-                        setToken(null)
-                        window.location.replace('/')
+                        setMenu(false)
+                        setLeaving(true)
                       }}
                       className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm text-rose-hot hover:bg-rose-hot/10"
                     >
@@ -162,6 +161,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </div>
       </header>
+      {/* Ask before signing out: an accidental tap mid-auction would drop the organiser out of the control room. */}
+      <Modal open={leaving} onClose={() => setLeaving(false)} title="Log out?">
+        <p className="text-sm text-ink-300">You’ll need your email and password to sign back in{user.email ? <> as <b className="text-white">{user.email}</b></> : null}.</p>
+        <div className="mt-6 flex justify-end gap-2">
+          <Button variant="ghost" onClick={() => setLeaving(false)} autoFocus>Stay signed in</Button>
+          <Button
+            variant="danger"
+            onClick={() => {
+              // Clear the session and land on the home page. Leaving with a full page load
+              // (instead of clearing `user` first) stops the auth guard bouncing to /login.
+              setToken(null)
+              window.location.replace('/')
+            }}
+          >
+            <LogOut className="h-4 w-4" /> Log out
+          </Button>
+        </div>
+      </Modal>
       <AnnouncementBar />
       {user.mustChangePassword ? <SetPasswordGate /> : children}
     </div>

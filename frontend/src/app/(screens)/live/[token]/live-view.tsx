@@ -268,7 +268,7 @@ export function LiveView({ token, initial, projector: startProjector = false }: 
               {parts.recentBuys && (
                 <Card className="p-5">
                   <h3 className="mb-3 text-xs font-semibold uppercase tracking-[0.2em] text-ink-400">Recent buys</h3>
-                  <RecentSales snap={snap} />
+                  <RecentSales snap={snap} size={projector ? 'xl' : 'md'} />
                 </Card>
               )}
             </aside>

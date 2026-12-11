@@ -2,12 +2,13 @@
 
 import { useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { ChevronDown, Target } from 'lucide-react'
+import { ChevronDown, ExternalLink, Target } from 'lucide-react'
 import { ROLE_LABEL, normRole } from '@/components/squad'
 import { ShortlistStar } from '@/components/team-squad'
 import { Avatar, Badge, Button, Input } from '@/components/ui'
-import { asLink, asScore, briefValue } from '@/lib/display'
+import { asLink, asScore, briefValue, linkLabel } from '@/lib/display'
 import { moneyShort, roleMeta } from '@/lib/format'
+import { OWNER_BUILTINS, columnValue, type OwnerColumn } from '@/lib/owner-columns'
 import type { OwnerPlayer, OwnerTeam, ShortlistRange } from '@/lib/types'
 import { cn } from '@/lib/cn'
 
@@ -22,8 +23,10 @@ export function rangeText(range: ShortlistRange | undefined, currency: string) {
  * One player in the owner's lists: who they are, where they went (or their base price), and the shortlist star.
  * Tap the player to see everything the organiser has on them and, once shortlisted, the price range to buy in.
  */
-export function PlayerRow({ p, base, currency, soldTo, mine, on, onToggle, range, onRange }: {
+export function PlayerRow({ p, base, currency, soldTo, mine, on, onToggle, range, onRange, columns }: {
   p: OwnerPlayer
+  /** The details the owner chose to see on each row (Columns menu) */
+  columns: OwnerColumn[]
   base: number
   currency: string
   soldTo?: OwnerTeam
@@ -35,7 +38,10 @@ export function PlayerRow({ p, base, currency, soldTo, mine, on, onToggle, range
 }) {
   const [open, setOpen] = useState(false)
   const rm = roleMeta(p.role)
-  const facts = [p.category && `Cat ${p.category}`, p.battingStyle, p.bowlingStyle && p.bowlingStyle !== 'Does not bowl' ? p.bowlingStyle : null, p.age ? `${p.age} yrs` : null, p.city].filter(Boolean).join(' · ')
+  // Standard fields read on their own ("Cat A", "Right-hand bat"); sheet details keep their label ("WK skills 4/5").
+  const facts = columns.map((c) => ({ c, v: columnValue(p, c.key), plain: OWNER_BUILTINS.some((b) => b.key === c.key) })).filter((x) => x.v)
+  // A row stays one tidy line: the first few details, then "+N more" (tap the player to see everything).
+  const SHOWN = 4
   const target = on ? rangeText(range, currency) : null
   return (
     <li className={cn(p.status === 'LIVE' && 'bg-rose-hot/5')}>
@@ -49,7 +55,22 @@ export function PlayerRow({ p, base, currency, soldTo, mine, on, onToggle, range
               <Badge color={rm.color}>{p.roleLabel || rm.short}</Badge>
               {p.status === 'LIVE' && <Badge color="#ff4d6d">on the block</Badge>}
             </span>
-            <span className="block truncate text-xs text-ink-400">{facts || ROLE_LABEL[normRole(p.role)]}</span>
+            {facts.length ? (
+              <span className="mt-1 flex flex-wrap gap-1">
+                {facts.slice(0, SHOWN).map(({ c, v, plain }) => {
+                  const link = asLink(v)
+                  return (
+                    <span key={c.key} className="inline-flex max-w-[16rem] items-baseline gap-1 truncate rounded-md border border-white/5 bg-white/[0.04] px-1.5 py-0.5 text-[11px]" title={`${c.label}: ${v}`}>
+                      {!plain && <span className="shrink-0 text-ink-400">{c.label}</span>}
+                      <span className="truncate font-semibold text-ink-100">{link ? linkLabel(link) : briefValue(v)}</span>
+                    </span>
+                  )
+                })}
+                {facts.length > SHOWN && <span className="rounded-md px-1.5 py-0.5 text-[11px] font-semibold text-lime-glow">+{facts.length - SHOWN} more</span>}
+              </span>
+            ) : (
+              <span className="block truncate text-xs text-ink-400">{ROLE_LABEL[normRole(p.role)]}</span>
+            )}
             {target && (
               <span className="mt-0.5 inline-flex items-center gap-1 text-xs font-semibold text-gold">
                 <Target className="h-3 w-3" /> Target {target}
@@ -76,7 +97,7 @@ export function PlayerRow({ p, base, currency, soldTo, mine, on, onToggle, range
       <AnimatePresence initial={false}>
         {open && (
           <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.2 }} className="overflow-hidden">
-            <div className="space-y-4 px-4 pb-4 sm:pl-[4.75rem]">
+            <div className="mx-4 mb-4 space-y-4 rounded-2xl border border-white/5 bg-ink-950/40 p-4 sm:ml-[4.75rem]">
               <PlayerFacts p={p} />
               {p.status !== 'SOLD' && (on ? <RangeEditor range={range} base={base} currency={currency} onSave={onRange} /> : (
                 <p className="text-xs text-ink-400">Star this player to plan the price range you want to buy them in.</p>
@@ -89,46 +110,49 @@ export function PlayerRow({ p, base, currency, soldTo, mine, on, onToggle, range
   )
 }
 
-/** Everything the organiser has on the player: ratings as bars, answers as label and value. */
+/**
+ * Everything the organiser has on the player, as a grid of small tiles (label on top, answer below):
+ * ratings first with a bar, then the answers; links open in a new tab.
+ */
 function PlayerFacts({ p }: { p: OwnerPlayer }) {
   const details = p.details ?? []
   if (!details.length) return <p className="text-xs text-ink-400">No more details for this player.</p>
   const scores = details.filter((d) => asScore(d.value, d.max))
   const words = details.filter((d) => !asScore(d.value, d.max))
+  const tile = 'min-w-0 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2.5'
+  const label = 'truncate text-[11px] font-bold uppercase tracking-wider text-lime-glow'
   return (
-    <div className="space-y-3">
-      {scores.length > 0 && (
-        <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
-          {scores.map((d) => {
-            const s = asScore(d.value, d.max)!
-            return (
-              <li key={d.key} className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2">
-                <p className="truncate text-[11px] font-bold uppercase tracking-wider text-lime-glow" title={d.label}>{d.label}</p>
-                <p className="font-display text-lg font-black tabular">{s.n}<span className="ml-0.5 text-sm font-bold text-ink-200">/{s.max}</span></p>
-                <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-white/10">
-                  <div className="h-full rounded-full bg-lime-bright" style={{ width: `${(s.n / s.max) * 100}%` }} />
-                </div>
-              </li>
-            )
-          })}
-        </ul>
-      )}
-      {words.length > 0 && (
-        <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-2">
-          {words.map((d) => {
-            const link = asLink(d.value)
-            return (
-              <div key={d.key} className="flex items-baseline justify-between gap-4 border-b border-white/5 pb-2">
-                <dt className="min-w-0 shrink truncate text-xs text-ink-400" title={d.label}>{d.label}</dt>
-                <dd className="min-w-0 max-w-[65%] text-right text-sm font-semibold text-ink-100" title={d.value}>
-                  {link ? <a href={link} target="_blank" rel="noopener noreferrer" className="truncate text-lime-glow hover:underline">{link.replace(/^https?:\/\/(www\.)?/, '')}</a> : briefValue(d.value)}
-                </dd>
-              </div>
-            )
-          })}
-        </dl>
-      )}
-    </div>
+    <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+      {scores.map((d) => {
+        const s = asScore(d.value, d.max)!
+        return (
+          <li key={d.key} className={tile}>
+            <p className={label} title={d.label}>{d.label}</p>
+            <p className="font-display text-lg font-black tabular">{s.n}<span className="ml-0.5 text-sm font-bold text-ink-200">/{s.max}</span></p>
+            <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-white/10">
+              <div className="h-full rounded-full bg-lime-bright" style={{ width: `${(s.n / s.max) * 100}%` }} />
+            </div>
+          </li>
+        )
+      })}
+      {words.map((d) => {
+        const link = asLink(d.value)
+        const brief = briefValue(d.value)
+        return (
+          <li key={d.key} className={cn(tile, !link && brief.length > 40 && 'col-span-2')}>
+            <p className={label} title={d.label}>{d.label}</p>
+            {link ? (
+              <a href={link} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex max-w-full items-center gap-1.5 rounded-lg bg-lime-glow/10 px-2 py-1 text-xs font-semibold text-lime-glow hover:bg-lime-glow/15" title={link}>
+                <ExternalLink className="h-3.5 w-3.5 shrink-0" /> <span className="truncate">Open {linkLabel(link)}</span>
+              </a>
+            ) : (
+              // The full answer (with any note in brackets) shows on hover.
+              <p className="mt-0.5 line-clamp-2 text-sm font-semibold text-ink-100" title={d.value}>{brief}</p>
+            )}
+          </li>
+        )
+      })}
+    </ul>
   )
 }
 

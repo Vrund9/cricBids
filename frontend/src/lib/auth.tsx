@@ -65,3 +65,6 @@ export function useRequireAuth() {
   }, [auth.loading, auth.user, router])
   return auth
 }
+
+/** A team owner who doesn't run auctions themselves: they only get the owner area and basic settings. */
+export const isOwnerOnly = (user: Pick<User, 'ownerTeams' | 'auctionsCreated'> | null | undefined) => !!user && (user.ownerTeams ?? 0) > 0 && !(user.auctionsCreated ?? 0)

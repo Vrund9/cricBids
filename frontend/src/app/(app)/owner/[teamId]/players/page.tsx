@@ -5,22 +5,20 @@ import { Search } from 'lucide-react'
 import { ROLE_LABEL, ROLES, normRole, type Role } from '@/components/squad'
 import { basePriceOf } from '@/components/team-squad'
 import { Card, Input } from '@/components/ui'
+import { exportOwnerList } from '@/lib/excel'
 import { roleMeta } from '@/lib/format'
-import type { OwnerPlayer } from '@/lib/types'
+import { filterPlayers, useOwnerColumns, type StatusFilter } from '@/lib/owner-columns'
 import { cn } from '@/lib/cn'
 import { useOwner } from '../frame'
+import { ColumnsMenu, ExportButtons } from '../list-tools'
 import { PlayerRow } from '../player-row'
 
-const STATUSES = [
+const STATUSES: { key: StatusFilter; label: string }[] = [
   { key: 'all', label: 'All' },
   { key: 'available', label: 'Available' },
   { key: 'sold', label: 'Sold' },
   { key: 'unsold', label: 'Unsold' },
-] as const
-type StatusFilter = (typeof STATUSES)[number]['key']
-
-const matchesStatus = (p: OwnerPlayer, f: StatusFilter) =>
-  f === 'all' || (f === 'available' ? p.status === 'AVAILABLE' || p.status === 'LIVE' : f === 'sold' ? p.status === 'SOLD' : p.status === 'UNSOLD')
+]
 
 /** Every player in the auction with all the organiser's details, and a star to shortlist the ones this team is targeting. */
 export default function OwnerPlayersPage() {
@@ -30,16 +28,11 @@ export default function OwnerPlayersPage() {
   const [status, setStatus] = useState<StatusFilter>('all')
   const teams = useMemo(() => new Map(view.teams.map((t) => [t.id, t])), [view.teams])
   const t = view.tournament
+  const cols = useOwnerColumns(team.id, view.players)
 
-  const shown = useMemo(() => {
-    const needle = q.trim().toLowerCase()
-    return view.players.filter(
-      (p) =>
-        (!role || normRole(p.role) === role) &&
-        matchesStatus(p, status) &&
-        (!needle || p.name.toLowerCase().includes(needle) || String(p.serial) === needle || (p.city ?? '').toLowerCase().includes(needle)),
-    )
-  }, [view.players, q, role, status])
+  const shown = useMemo(() => filterPlayers(view.players, { q, role, status }, normRole), [view.players, q, role, status])
+  // The PDF opens in a new tab and lists the same players, filtered the same way.
+  const pdf = `/owner-report/${team.id}?${new URLSearchParams({ list: 'players', q, role: role ?? '', status })}`
 
   return (
     <div className="space-y-5">
@@ -55,6 +48,12 @@ export default function OwnerPlayersPage() {
             </button>
           ))}
         </div>
+        <ColumnsMenu all={cols.all} chosen={cols.chosen} onToggle={cols.toggle} onShowAll={cols.showAll} onReset={cols.reset} />
+        <ExportButtons
+          disabled={!shown.length}
+          pdfHref={pdf}
+          onExcel={() => exportOwnerList('players', shown, { tournament: t, team, teams: view.teams, ranges, basePrice: (p) => basePriceOf(p, t) })}
+        />
       </div>
       <div className="no-scrollbar flex gap-1.5 overflow-x-auto">
         <RoleChip active={!role} onClick={() => setRole(null)}>All roles <span className="text-ink-400">{view.players.length}</span></RoleChip>
@@ -69,7 +68,7 @@ export default function OwnerPlayersPage() {
         {shown.length ? (
           <ul className="divide-y divide-white/5">
             {shown.map((p) => (
-              <PlayerRow key={p.id} p={p} base={basePriceOf(p, t)} currency={t.currency} soldTo={p.soldTeamId ? teams.get(p.soldTeamId) : undefined} mine={p.soldTeamId === team.id} on={shortlist.has(p.id)} onToggle={() => toggle(p)} range={ranges[p.id]} onRange={(r) => setRange(p, r)} />
+              <PlayerRow key={p.id} p={p} base={basePriceOf(p, t)} currency={t.currency} soldTo={p.soldTeamId ? teams.get(p.soldTeamId) : undefined} mine={p.soldTeamId === team.id} on={shortlist.has(p.id)} onToggle={() => toggle(p)} range={ranges[p.id]} onRange={(r) => setRange(p, r)} columns={cols.columns} />
             ))}
           </ul>
         ) : (
