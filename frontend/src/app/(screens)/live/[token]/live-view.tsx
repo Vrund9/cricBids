@@ -30,32 +30,32 @@ const CANVAS = { w: 1600, h: 900 }
  */
 function useStageZoom(on: boolean, fit: boolean, fitKey: string) {
   const ref = useRef<HTMLDivElement>(null)
-  const [zoom, setZoom] = useState(1)
+  // `settle`: the zoom was just reset to the base size and still has to be shrunk to fit. That second step runs in a
+  // layout effect, before the browser paints, so the screen never shows the in-between size (no flicker).
+  const [st, setSt] = useState({ zoom: 1, settle: false, n: 0 })
   useLayoutEffect(() => {
     if (!on) {
-      setZoom(1)
+      setSt({ zoom: 1, settle: false, n: 0 })
       return
     }
-    let raf = 0
-    const measure = () => {
-      cancelAnimationFrame(raf)
-      const base = Math.max(0.8, Math.min(window.innerWidth / CANVAS.w, window.innerHeight / CANVAS.h))
-      setZoom(base)
-      if (!fit) return
-      raf = requestAnimationFrame(() => {
-        const el = ref.current
-        if (el && el.scrollHeight > el.clientHeight + 1) setZoom(base * (el.clientHeight / el.scrollHeight))
-      })
-    }
+    const measure = () => setSt((s) => ({ zoom: Math.max(0.8, Math.min(window.innerWidth / CANVAS.w, window.innerHeight / CANVAS.h)), settle: fit, n: s.n + 1 }))
     measure()
     void document.fonts?.ready.then(measure)
+    // Photos and the player card's fitted photo settle a moment after the first paint: check once more then.
+    const late = setTimeout(measure, 700)
     window.addEventListener('resize', measure)
     return () => {
       window.removeEventListener('resize', measure)
-      cancelAnimationFrame(raf)
+      clearTimeout(late)
     }
   }, [on, fit, fitKey])
-  return { ref, zoom }
+  useLayoutEffect(() => {
+    if (!st.settle) return
+    const el = ref.current
+    const zoom = el && el.scrollHeight > el.clientHeight + 1 ? st.zoom * (el.clientHeight / el.scrollHeight) : st.zoom
+    setSt((s) => ({ ...s, zoom, settle: false }))
+  }, [st.settle, st.n, st.zoom])
+  return { ref, zoom: st.zoom }
 }
 
 export function LiveView({ token, initial, projector: startProjector = false }: { token: string; initial: Snapshot; projector?: boolean }) {
@@ -152,48 +152,71 @@ export function LiveView({ token, initial, projector: startProjector = false }: 
   // What the organiser has switched on for this screen (Settings → Screen display); changes arrive live.
   const parts = screenParts(t.screen)
   const desk = projector || wide
-  // Wide screens move the player's extra details into a Player info panel beside the bidding.
+  // Wide screens move the player's extra details into a Player info panel under the player card.
   const extra = desk && snap.current ? splitDetails(snap.current.player.details ?? []) : null
   const hasInfo = !!extra && (extra.info.length > 0 || extra.links.length > 0)
-  const sideColumn = (!!snap.current && parts.bids) || parts.recentBuys || hasInfo
+  // Narrow layouts: bidding and recent buys get a side column when either is on.
+  const sideColumn = (!!snap.current && parts.bids) || parts.recentBuys
   // Results and squads are long lists, so they scroll; everything else has to fit the screen.
   const fit = projector && tab !== 'squads' && t.status !== 'COMPLETED'
   const { ref: stageRef, zoom } = useStageZoom(projector, fit, `${t.status}|${snap.current?.player.id ?? ''}|${tab}`)
+  const playerCard = snap.current && (
+    <Card className={cn('@container relative overflow-hidden', desk && 'flex flex-1 flex-col', projector ? 'p-7' : 'p-5 sm:p-8')}>
+      <RoleAura role={snap.current.player.role} />
+      <AnimatePresence mode="wait">
+        <PlayerSpotlight key={snap.current.player.id} player={snap.current.player} basePrice={snap.current.basePrice} currency={t.currency} size={desk ? 'xl' : 'md'} big={desk && bigPhoto} onToggleBig={desk && parts.photo ? toggleBigPhoto : undefined} parts={parts} infoOutside={desk} priceOutside fillPhoto={desk} />
+      </AnimatePresence>
+    </Card>
+  )
+  const bidsCard = parts.bids && (
+    <Card className="p-5">
+      <h3 className="mb-3 section-label">Bidding</h3>
+      <BidHistory snap={snap} limit={6} size={projector ? 'xl' : 'md'} />
+    </Card>
+  )
+  const recentCard = parts.recentBuys && (
+    <Card className="p-5">
+      <h3 className="mb-3 section-label">Recent buys</h3>
+      <RecentSales snap={snap} size={projector ? 'xl' : 'md'} />
+    </Card>
+  )
+  const sideCards = (parts.bids || parts.recentBuys) && <>{bidsCard}{recentCard}</>
 
   return (
     <div
       ref={stageRef}
-      className={cn('screen-perf relative', projector ? cn('flex flex-col', fit ? 'overflow-hidden' : 'overflow-y-auto', idle && 'cursor-none') : 'min-h-dvh overflow-hidden')}
+      className={cn('screen-perf relative', projector && 'projector-stage', projector ? cn('flex flex-col', fit ? 'overflow-hidden' : 'overflow-y-auto', idle && 'cursor-none') : 'min-h-dvh overflow-hidden')}
       style={{ ...themeStyle(t.theme), ...(projector && { zoom, height: `calc(100dvh / ${zoom})` }) }}
     >
       {(t.theme?.background ?? 'glow') === 'glow' && <div className="grid-bg pointer-events-none absolute inset-0 opacity-50" />}
       <header className="relative z-10 border-b border-white/5 bg-ink-900/70 backdrop-blur-xl">
-        <div className={cn('mx-auto flex h-16 items-center gap-3 px-4 sm:px-6', !projector && 'max-w-[1600px]')}>
-          {t.logoUrl ? <Avatar src={t.logoUrl} name={t.name} size={36} rounded="xl" /> : <LogoMark />}
+        {/* The tournament's name and logo, big enough to read across the hall. */}
+        <div className={cn('mx-auto flex items-center px-4 sm:px-6', projector ? 'h-24 gap-4' : 'h-16 gap-3 sm:h-20', !projector && 'max-w-[1600px]')}>
+          {t.logoUrl ? <Avatar src={t.logoUrl} name={t.name} size={projector ? 68 : 48} rounded="xl" className="shadow-lg ring-1 ring-white/10" /> : <LogoMark className={projector ? 'h-14 w-14' : 'h-10 w-10'} />}
           <div className="min-w-0 flex-1">
-            <h1 className="truncate font-display text-lg font-bold sm:text-xl">{t.name}</h1>
-            <p className="hidden truncate text-xs text-ink-400 sm:block">
+            <h1 className={cn('truncate font-display font-black leading-tight', projector ? 'text-4xl' : 'text-xl sm:text-3xl')}>{t.name}</h1>
+            <p className={cn('hidden truncate text-ink-300 sm:block', projector ? 'mt-0.5 text-base' : 'text-sm')}>
               {snap.counts.sold} sold · {snap.counts.unsold} unsold · {snap.counts.available + snap.counts.live} to go{snap.round > 1 ? ` · Round ${snap.round}` : ''}
             </p>
           </div>
           <AuctionProgress counts={snap.counts} big={projector} />
-          {t.status === 'LIVE' && <LiveDot />}
-          {t.status === 'PAUSED' && <LiveDot label="PAUSED" color="#ffb020" />}
-          <div className="hidden sm:block"><ConnIndicator conn={conn} viewers={parts.viewers ? viewers : undefined} /></div>
+          {t.status === 'LIVE' && <LiveDot big />}
+          {t.status === 'PAUSED' && <LiveDot label="PAUSED" color="#ffb020" big />}
+          <div className="hidden sm:block"><ConnIndicator conn={conn} viewers={parts.viewers ? viewers : undefined} big /></div>
           <button onClick={toggleSound} className="rounded-xl p-2 text-ink-300 hover:bg-white/5 hover:text-white" aria-label={sound ? 'Mute sounds' : 'Turn on sounds'}>
-            {sound ? <Volume2 className="h-5 w-5" /> : <VolumeX className="h-5 w-5" />}
+            {sound ? <Volume2 className="h-6 w-6" /> : <VolumeX className="h-6 w-6" />}
           </button>
           <button
             onClick={toggleProjector}
-            className={cn('items-center gap-1.5 rounded-xl px-2.5 py-2 text-sm font-semibold hover:bg-white/5', projector ? 'flex text-ink-300 hover:text-white' : 'hidden text-lime-glow sm:flex')}
+            className={cn('items-center gap-2 rounded-xl border px-3.5 py-2 text-base font-semibold hover:bg-white/5', projector ? 'flex border-white/10 text-ink-200 hover:text-white' : 'hidden border-lime-glow/30 text-lime-glow sm:flex')}
             title={projector ? 'Switch to the normal view' : 'Fill a projector or TV — everything scales up to the screen'}
           >
-            {projector ? <MonitorPlay className="h-5 w-5" /> : <Projector className="h-5 w-5" />}
+            {projector ? <MonitorPlay className="h-6 w-6" /> : <Projector className="h-6 w-6" />}
             <span className="hidden md:inline">{projector ? 'Normal view' : 'Projector view'}</span>
           </button>
-          <button onClick={toggleFull} className={cn('items-center gap-1.5 rounded-xl p-2 text-ink-300 hover:bg-white/5 hover:text-white', projector ? 'flex' : 'hidden sm:flex')} aria-label="Toggle full screen" title="Full screen (F)">
-            {full ? <Minimize2 className="h-5 w-5" /> : <Maximize2 className="h-5 w-5" />}
-            {projector && !full && <span className="text-sm font-semibold">Full screen <kbd className="ml-1 rounded border border-white/15 px-1.5 text-xs">F</kbd></span>}
+          <button onClick={toggleFull} className={cn('items-center gap-2 rounded-xl text-ink-200 hover:bg-white/5 hover:text-white', projector ? 'flex border border-white/10 px-3.5 py-2' : 'hidden p-2 sm:flex')} aria-label="Toggle full screen" title="Full screen (F)">
+            {full ? <Minimize2 className="h-6 w-6" /> : <Maximize2 className="h-6 w-6" />}
+            {projector && !full && <span className="text-base font-semibold">Full screen <kbd className="ml-1 rounded border border-white/15 px-1.5 text-sm">F</kbd></span>}
           </button>
         </div>
         <div className={cn('flex border-t border-white/5 lg:hidden', projector && 'hidden')}>
@@ -220,59 +243,54 @@ export function LiveView({ token, initial, projector: startProjector = false }: 
           {/* Projector view: same layout at any OS scaling, so no breakpoint can drop it to the phone tabs. */}
           {parts.purses && (
             <div className={projector ? 'mb-5' : 'mb-6 hidden lg:block'}>
-              <PurseBoard snap={snap} highlightId={snap.current?.leadingTeamId} className={projector ? 'grid-cols-[repeat(auto-fit,minmax(170px,1fr))]' : 'grid-cols-[repeat(auto-fill,minmax(150px,1fr))]'} />
+              <PurseBoard snap={snap} highlightId={snap.current?.leadingTeamId} size="xl" />
             </div>
           )}
-          {/* With the bidding list and recent buys both off, the player and bid take the full width. */}
-          <div className={cn('grid', projector ? cn('gap-5', sideColumn && 'grid-cols-[minmax(0,1.65fr)_minmax(340px,1fr)]') : cn('gap-6', sideColumn && 'lg:grid-cols-[minmax(0,1.65fr)_minmax(340px,1fr)]'))}>
-            <section className={cn(projector ? 'space-y-5' : 'space-y-6', !projector && tab !== 'live' && 'hidden lg:block')}>
-              {t.status === 'PAUSED' && (
-                <div className="flex items-center gap-3 rounded-2xl border border-gold/30 bg-gold/10 px-5 py-3 text-gold">
-                  <Pause className="h-5 w-5" /> The auctioneer has paused bidding. Back shortly.
+          {desk && snap.current ? (
+            /*
+              Wide screens and the projector: two columns. Left, the player card — the focus of the screen — with
+              the player info under it; right, the bid, then bidding and recent buys. The player card stretches to
+              the bottom of the right column, so there's never a blank gap, and its photo grows to fill it.
+            */
+            <div className={projector ? 'space-y-5' : 'space-y-6'}>
+              {t.status === 'PAUSED' && <PausedBanner />}
+              <div className={cn('grid grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] items-stretch', projector ? 'gap-5' : 'gap-6')}>
+                <div className={cn('flex min-w-0 flex-col', projector ? 'gap-5' : 'gap-6')}>
+                  {playerCard}
+                  {hasInfo && <div><InfoRow player={snap.current.player} qr={parts.qr} links={extra!.links.length > 0} info={extra!.info.length > 0} projector={projector} /></div>}
                 </div>
-              )}
+                <div className={cn('flex min-w-0 flex-col', projector ? 'gap-5' : 'gap-6')}>
+                  <BidDisplay snap={snap} skew={skew} size="xl" timer={parts.timer} showBase={parts.basePrice} />
+                  {sideCards}
+                </div>
+              </div>
+            </div>
+          ) : (
+          /* Phones and the normal view's narrow widths: the player and bid, with bidding and recent buys beside or under them. */
+          <div className={cn('grid', projector ? cn('gap-5', sideColumn && 'grid-cols-[minmax(0,2.3fr)_minmax(320px,1fr)]') : cn('gap-6', sideColumn && 'lg:grid-cols-[minmax(0,2.3fr)_minmax(320px,1fr)]'))}>
+            <section className={cn(projector ? 'space-y-5' : 'space-y-6', !projector && tab !== 'live' && 'hidden lg:block')}>
+              {t.status === 'PAUSED' && <PausedBanner />}
               {snap.current ? (
                 <>
-                  <Card className={cn('relative overflow-hidden', projector ? 'p-7' : 'p-5 sm:p-8')}>
-                    <RoleAura role={snap.current.player.role} />
-                    <AnimatePresence mode="wait">
-                      <PlayerSpotlight key={snap.current.player.id} player={snap.current.player} basePrice={snap.current.basePrice} currency={t.currency} size={desk ? 'xl' : 'md'} big={desk && bigPhoto} onToggleBig={desk && parts.photo ? toggleBigPhoto : undefined} parts={parts} infoOutside={desk} />
-                    </AnimatePresence>
-                  </Card>
-                  <BidDisplay snap={snap} skew={skew} size={desk ? 'xl' : 'md'} timer={parts.timer} />
+                  {playerCard}
+                  <BidDisplay snap={snap} skew={skew} size="md" timer={parts.timer} showBase={parts.basePrice} />
                 </>
               ) : (
                 <RoundBreak snap={snap} />
               )}
             </section>
             <aside className={cn(projector ? 'space-y-5' : 'space-y-6', !projector && tab === 'live' && 'hidden lg:block')}>
-              {/* Player info with the player's links: a small Scan square beside it (QR codes), or a Links list below it. */}
-              {hasInfo && snap.current && (
-                <div className={cn(parts.qr && extra!.info.length && extra!.links.length ? 'grid grid-cols-[minmax(0,1fr)_auto]' : 'flex flex-col', projector ? 'gap-5' : 'gap-6')}>
-                  <PlayerInfo player={snap.current.player} size={projector ? 'xl' : 'md'} />
-                  <PlayerLinks player={snap.current.player} qr={parts.qr} size={projector ? 'xl' : 'md'} />
-                </div>
-              )}
-              {snap.current && parts.bids && (
-                <Card className="p-5">
-                  <h3 className="mb-3 text-xs font-semibold uppercase tracking-[0.2em] text-ink-400">Bidding</h3>
-                  <BidHistory snap={snap} limit={6} />
-                </Card>
-              )}
+              {snap.current && bidsCard}
               {parts.purses && (
                 <Card className={cn('p-5', projector ? 'hidden' : 'lg:hidden')}>
-                  <h3 className="mb-3 text-xs font-semibold uppercase tracking-[0.2em] text-ink-400">Team purses</h3>
+                  <h3 className="mb-3 section-label">Team purses</h3>
                   <TeamPurses snap={snap} compact highlightId={snap.current?.leadingTeamId} />
                 </Card>
               )}
-              {parts.recentBuys && (
-                <Card className="p-5">
-                  <h3 className="mb-3 text-xs font-semibold uppercase tracking-[0.2em] text-ink-400">Recent buys</h3>
-                  <RecentSales snap={snap} size={projector ? 'xl' : 'md'} />
-                </Card>
-              )}
+              {recentCard}
             </aside>
           </div>
+          )}
           </>
         )}
       </main>
@@ -287,6 +305,24 @@ export function LiveView({ token, initial, projector: startProjector = false }: 
           </>
         )}
       </footer>
+    </div>
+  )
+}
+
+function PausedBanner() {
+  return (
+    <div className="flex items-center gap-3 rounded-2xl border border-gold/30 bg-gold/10 px-5 py-3 text-gold">
+      <Pause className="h-5 w-5" /> The auctioneer has paused bidding. Back shortly.
+    </div>
+  )
+}
+
+/** Player info with the player's links: a small Scan square beside it (QR codes), or a Links list below it. */
+function InfoRow({ player, qr, info, links, projector }: { player: PublicPlayer; qr: boolean; info: boolean; links: boolean; projector: boolean }) {
+  return (
+    <div className={cn(info && links && qr ? 'grid grid-cols-[minmax(0,1fr)_auto] items-start' : 'flex flex-col', projector ? 'gap-5' : 'gap-6')}>
+      <PlayerInfo player={player} size={projector ? 'xl' : 'md'} tiles />
+      <PlayerLinks player={player} qr={qr} size={projector ? 'xl' : 'md'} />
     </div>
   )
 }

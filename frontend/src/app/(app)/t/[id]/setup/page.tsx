@@ -108,8 +108,8 @@ function RulesSummary() {
       <Card className="divide-y divide-white/5">
         {rows.map(([label, value]) => (
           <div key={label} className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 px-6 py-4">
-            <dt className="text-sm text-ink-400">{label}</dt>
-            <dd className="text-right text-sm font-semibold">{value}</dd>
+            <dt className="text-[15px] font-medium text-ink-200">{label}</dt>
+            <dd className="text-right text-[15px] font-semibold text-white">{value}</dd>
           </div>
         ))}
       </Card>
@@ -410,7 +410,7 @@ function SetupWizard() {
                     ['Remote bidding', a.remoteBidding ? 'On' : 'Off'],
                   ].map(([k, v]) => (
                     <div key={k} className="rounded-xl border border-white/5 bg-white/[0.02] p-3">
-                      <dt className="text-xs text-ink-400">{k}</dt>
+                      <dt className="text-xs font-semibold uppercase tracking-wider text-ink-300">{k}</dt>
                       <dd className="mt-0.5 font-semibold">{v}</dd>
                     </div>
                   ))}

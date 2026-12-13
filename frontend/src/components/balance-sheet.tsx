@@ -38,7 +38,7 @@ export function PurseSummary({ ledger, currency, squad, className }: { ledger: L
 function Figure({ label, value, tone }: { label: string; value: string; tone?: string }) {
   return (
     <div className="rounded-xl border border-white/5 bg-white/[0.02] px-3 py-2.5">
-      <dt className="text-[11px] font-semibold uppercase tracking-wider text-ink-400">{label}</dt>
+      <dt className="text-xs font-semibold uppercase tracking-wider text-ink-300">{label}</dt>
       <dd className={cn('mt-0.5 font-display text-xl font-black tabular sm:text-2xl', tone)}>{value}</dd>
     </div>
   )

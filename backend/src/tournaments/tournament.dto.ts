@@ -252,6 +252,11 @@ export class BulkApproveDto {
   approved: boolean
 }
 
+export class BulkDeleteDto {
+  @IsArray() @ArrayMaxSize(3000) @IsString({ each: true })
+  ids: string[]
+}
+
 export class BulkCategoryDto {
   @IsArray() @ArrayMaxSize(3000) @IsString({ each: true })
   ids: string[]

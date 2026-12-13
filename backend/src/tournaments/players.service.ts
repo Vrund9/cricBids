@@ -228,6 +228,28 @@ export class PlayersService {
     return { ok: true }
   }
 
+  /** Deletes the chosen players, skipping any that are live or already sold (they can't be deleted). */
+  async bulkRemove(tournamentId: string, userId: string, ids: string[]) {
+    await this.tournaments.editable(tournamentId, userId)
+    const targets = await this.prisma.player.findMany({
+      where: { tournamentId, id: { in: ids }, status: { notIn: ['LIVE', 'SOLD'] } },
+      select: { id: true },
+    })
+    const gone = new Set(targets.map((t) => t.id))
+    await this.prisma.$transaction(async (tx) => {
+      await tx.player.deleteMany({ where: { id: { in: [...gone] } } })
+      const state = await tx.auctionState.findUnique({ where: { tournamentId } })
+      if (state?.queue.some((id) => gone.has(id))) {
+        await tx.auctionState.update({
+          where: { tournamentId },
+          data: { queue: state.queue.filter((id) => !gone.has(id)), version: { increment: 1 } },
+        })
+      }
+    })
+    if (gone.size) this.realtime.stateChanged(tournamentId)
+    return { deleted: gone.size, skipped: ids.length - gone.size }
+  }
+
   async bulkApprove(tournamentId: string, userId: string, ids: string[], approved: boolean) {
     await this.tournaments.editable(tournamentId, userId)
     const targets = await this.prisma.player.findMany({

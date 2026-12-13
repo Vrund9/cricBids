@@ -22,7 +22,7 @@ interface Results {
 export default function TeamSquadPage() {
   const { t } = useTournament()
   const { teamId } = useParams<{ teamId: string }>()
-  const { state: snap, conn, viewers } = useLiveAuction({ ownerTournamentId: t.id })
+  const { state: snap, conn, viewers, skew } = useLiveAuction({ ownerTournamentId: t.id })
   const [r, setR] = useState<Results | null>(null)
 
   const load = useCallback(() => api<Results>(`/tournaments/${t.id}/auction/results`).then(setR).catch((e) => toast.error((e as Error).message)), [t.id])
@@ -50,6 +50,7 @@ export default function TeamSquadPage() {
       snap={snap}
       conn={conn}
       viewers={viewers}
+      skew={skew}
       header={
         <Link href={`/t/${t.id}/teams`} className="inline-flex items-center gap-1 text-xs text-ink-400 hover:text-white">
           <ArrowLeft className="h-3.5 w-3.5" /> All teams

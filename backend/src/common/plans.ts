@@ -117,7 +117,7 @@ export function planLimit(message: string): never {
 
 // ───────────── Themes ─────────────
 
-export const THEME_PRESETS = ['floodlight', 'royal', 'crimson', 'emerald', 'saffron', 'violet', 'ocean'] as const
+export const THEME_PRESETS = ['floodlight', 'royal', 'crimson', 'emerald', 'saffron', 'violet', 'ocean', 'amethyst'] as const
 
 /** Backdrop behind the public screens. `image` uses `backgroundImage`. */
 export const THEME_BACKGROUNDS = ['glow', 'stadium', 'pitch', 'stars', 'grid', 'solid', 'image'] as const

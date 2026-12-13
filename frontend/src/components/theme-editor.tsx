@@ -207,7 +207,7 @@ export function ThemeEditor() {
         {/* Preview */}
         <div className="min-w-0 @4xl:sticky @4xl:top-24 @4xl:self-start">
           <div className="mb-3 flex items-center justify-between gap-2">
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-ink-400">Live preview</p>
+            <p className="section-label">Live preview</p>
             <div className="flex rounded-xl border border-[var(--border-strong)] bg-ink-850 p-1 shadow-sm" role="tablist" aria-label="Preview screen">
               {([['live', MonitorPlay, 'Big screen'], ['register', ClipboardList, 'Form'], ['paddle', Smartphone, 'Paddle']] as const).map(([id, Icon, label]) => (
                 <button key={id} role="tab" aria-selected={screen === id} onClick={() => setScreen(id)} className={cn('inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors', screen === id ? 'bg-lime-glow/12 text-lime-glow' : 'text-ink-400 hover:text-white')}>

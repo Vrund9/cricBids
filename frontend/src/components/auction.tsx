@@ -8,22 +8,23 @@ import { money, moneyShort, roleMeta, tintText } from '@/lib/format'
 import { useCountdown, type ConnState } from '@/lib/live'
 import type { AuctionEvent, PublicPlayer, ScreenDetail, ScreenParts, Snapshot, SnapshotTeam } from '@/lib/types'
 import { asLink, asScore, briefValue, splitDetails } from '@/lib/display'
+import { detailIcon, roleIcon } from './cricket-icons'
 import { QRCodeSVG } from 'qrcode.react'
 import { cn } from '@/lib/cn'
 
-export function ConnIndicator({ conn, viewers }: { conn: ConnState; viewers?: number }) {
+export function ConnIndicator({ conn, viewers, big }: { conn: ConnState; viewers?: number; /** Larger, for the projector header */ big?: boolean }) {
   const live = conn === 'live'
   return (
-    <span className={cn('inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-semibold', live ? 'border-white/10 text-ink-200' : 'border-gold/40 bg-gold/10 text-gold')} role="status" aria-live="polite">
-      {live ? <Wifi className="h-3.5 w-3.5 text-lime-glow" /> : <WifiOff className="h-3.5 w-3.5" />}
+    <span className={cn('inline-flex items-center gap-2 rounded-full border font-semibold', big ? 'px-4 py-1.5 text-base' : 'px-3 py-1 text-xs', live ? 'border-white/10 text-ink-200' : 'border-gold/40 bg-gold/10 text-gold')} role="status" aria-live="polite">
+      {live ? <Wifi className={cn('text-lime-glow', big ? 'h-5 w-5' : 'h-3.5 w-3.5')} /> : <WifiOff className={big ? 'h-5 w-5' : 'h-3.5 w-3.5'} />}
       {live ? (viewers ? `${viewers} watching` : 'Live') : conn === 'offline' ? 'Offline — waiting for network' : conn === 'error' ? 'Link unavailable' : 'Reconnecting…'}
     </span>
   )
 }
 
-export function LiveDot({ label = 'LIVE', color = '#ff4d6d' }: { label?: string; color?: string }) {
+export function LiveDot({ label = 'LIVE', color = '#ff4d6d', big }: { label?: string; color?: string; big?: boolean }) {
   return (
-    <span className="inline-flex items-center gap-2 rounded-full px-2.5 py-1 text-xs font-bold tracking-widest" style={{ background: `${color}22`, color }}>
+    <span className={cn('inline-flex items-center gap-2 rounded-full font-bold tracking-widest', big ? 'px-4 py-1.5 text-base' : 'px-2.5 py-1 text-xs')} style={{ background: `${color}22`, color }}>
       <span className="relative flex h-2 w-2">
         <span className="absolute inline-flex h-full w-full animate-ping rounded-full" style={{ background: color }} />
         <span className="relative inline-flex h-2 w-2 rounded-full" style={{ background: color }} />
@@ -37,12 +38,17 @@ export function LiveDot({ label = 'LIVE', color = '#ff4d6d' }: { label?: string;
  * Hero card for the player currently under the hammer.
  * With `onToggleBig`, hovering the photo shows a button to switch it to a larger size (`big`).
  * It only appears on hover, so the audience never sees it on a projector.
+ * With `priceOutside`, the base price is left to the bid card (BidDisplay `showBase`).
+ * `fillPhoto` makes the photo fill the card's height, in pure CSS: it never adds to the card's own height, so the
+ * card's size comes from the text and the column beside it, and the photo just follows (no measuring, no loops).
+ * The `xl` size lays itself out from its card's width, so the card must be an `@container`.
  */
-export function PlayerSpotlight({ player, basePrice, currency, size = 'lg', big, onToggleBig, parts, infoOutside }: { player: PublicPlayer; basePrice: number; currency: string; size?: 'md' | 'lg' | 'xl'; big?: boolean; onToggleBig?: () => void; parts?: Partial<Pick<ScreenParts, 'photo' | 'number' | 'badges' | 'basePrice' | 'qr'>>; infoOutside?: boolean }) {
+export function PlayerSpotlight({ player, basePrice, currency, size = 'lg', big, onToggleBig, parts, infoOutside, priceOutside, fillPhoto }: { player: PublicPlayer; basePrice: number; currency: string; size?: 'md' | 'lg' | 'xl'; big?: boolean; onToggleBig?: () => void; parts?: Partial<Pick<ScreenParts, 'photo' | 'number' | 'badges' | 'basePrice' | 'qr'>>; infoOutside?: boolean; priceOutside?: boolean; /** Wide cards stretched to a column: the photo fills the card's height (the card must be a flex column) */ fillPhoto?: boolean }) {
   // The big screen can switch parts of the card off (Settings → Screen display); everything else shows it all.
   const show = { photo: true, number: true, badges: true, basePrice: true, qr: false, ...parts }
   const rm = roleMeta(player.role)
-  const px = size === 'xl' ? (big ? 380 : 230) : size === 'lg' ? 180 : 112
+  const px = size === 'xl' ? (big ? 320 : 230) : size === 'lg' ? 180 : 112
+  const RoleIcon = roleIcon(player.role)
   // The organiser's chosen details; older snapshots without them fall back to the usual facts.
   const all = player.details ?? ([
     player.battingStyle && { key: 'battingStyle', label: 'Batting', value: player.battingStyle },
@@ -67,10 +73,28 @@ export function PlayerSpotlight({ player, basePrice, currency, size = 'lg', big,
     </span>
   )
   return (
-    <motion.div key={player.id} initial={{ opacity: 0, y: 24, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ type: 'spring', stiffness: 160, damping: 20 }} className={cn('relative flex gap-6', size === 'xl' ? 'flex-col items-center text-center lg:flex-row lg:items-end lg:text-left' : 'flex-col items-center text-center sm:flex-row sm:items-end sm:text-left')}>
-      {show.photo && <div className="group relative shrink-0">
+    <motion.div key={player.id} initial={{ opacity: 0, y: 24, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ type: 'spring', stiffness: 160, damping: 20 }} className={cn('relative flex gap-6', fillPhoto && 'min-h-0 flex-1', size === 'xl' ? 'flex-col items-center text-center @xl:flex-row @xl:items-center @xl:text-left' : 'flex-col items-center text-center sm:flex-row sm:items-end sm:text-left')}>
+      {/* Category, labelled, fixed in the card's top-right corner so the hall can read it at a glance. The xl card
+          uses a one-line badge and keeps the text clear of it (pt below), so it never squeezes the name. */}
+      {show.badges && player.category && (size === 'xl' ? (
+        <span className="absolute right-0 top-0 z-10 inline-flex items-baseline gap-2 rounded-2xl border border-gold/40 bg-gold/10 px-4 py-2 text-gold shadow-lg backdrop-blur">
+          <span className="text-sm font-bold uppercase tracking-[0.18em] text-gold/80">Category</span>
+          <span className="font-display text-4xl font-black leading-none">{player.category}</span>
+        </span>
+      ) : (
+        <div className="absolute right-0 top-0 z-10 flex flex-col items-center rounded-2xl border border-gold/40 bg-gold/10 px-2.5 py-1.5 leading-none text-gold">
+          <span className="text-[9px] font-bold uppercase tracking-[0.18em] text-gold/80">Category</span>
+          <span className="mt-1 font-display text-2xl font-black">{player.category}</span>
+        </div>
+      ))}
+      {show.photo && <div className={cn('group relative shrink-0', fillPhoto && cn('aspect-[4/5] w-[min(280px,80%)] @xl:h-full @xl:min-h-[260px] @xl:w-auto @xl:max-w-[44%]', big ? '@xl:max-h-[640px]' : '@xl:max-h-[560px]'))}>
         <div className="absolute -inset-3 rounded-[2rem] opacity-60 blur-2xl" style={{ background: rm.color }} />
-        <Avatar src={player.photoUrl} name={player.name} size={px} rounded="xl" fit="photo" eager className="relative rounded-[1.75rem] border-2 border-white/10 shadow-2xl" color="#222c41" />
+        {fillPhoto ? (
+          // A 4:5 frame as tall as the card, the photo cropped to fill it. Absolutely placed, so it never props the card open.
+          <Avatar src={player.photoUrl} name={player.name} size={360} rounded="xl" eager className="absolute inset-0 !h-full !w-full !min-w-0 !max-w-none rounded-[1.75rem] border-2 border-white/10 shadow-2xl" color="#222c41" />
+        ) : (
+          <Avatar src={player.photoUrl} name={player.name} size={px} rounded="xl" fit="photo" eager className="relative rounded-[1.75rem] border-2 border-white/10 shadow-2xl" color="#222c41" />
+        )}
         {onToggleBig && (
           <button
             onClick={onToggleBig}
@@ -83,19 +107,22 @@ export function PlayerSpotlight({ player, basePrice, currency, size = 'lg', big,
         )}
         {show.number && numberBadge(false)}
       </div>}
-      <div className="min-w-0 pb-2">
+      <div className={cn('min-w-0 pb-2', size === 'xl' ? cn('w-full @xl:flex-1', show.badges && player.category && 'pt-16') : show.badges && player.category && 'sm:pr-16')}>
         {/* With the photo off, the number sits above the name instead of on the photo. */}
         {show.number && !show.photo && <div className={cn('mb-3 flex', size === 'xl' ? 'justify-center lg:justify-start' : 'justify-center sm:justify-start')}>{numberBadge(true)}</div>}
         {show.badges && (
-          <div className={cn('mb-3 flex flex-wrap items-center gap-2', size === 'xl' ? 'justify-center lg:justify-start' : 'justify-center sm:justify-start')}>
-            {/* The sheet's own wording ("WK BAT") when it has one; the colour still comes from the standard role. */}
-            <Badge color={rm.color}>{player.roleLabel || player.role}</Badge>
-            {player.category && <Badge color="#ffb020">Cat {player.category}</Badge>}
+          <div className={cn('mb-3 flex flex-wrap items-center gap-2', size === 'xl' ? 'justify-center @xl:justify-start' : 'justify-center sm:justify-start')}>
+            {/* The sheet's own wording ("WK BAT") when it has one; the colour and icon still come from the standard role. */}
+            <Badge color={rm.color} className={size === 'xl' ? 'gap-2 px-3.5 py-1.5 text-base' : undefined}>
+              <RoleIcon className={size === 'xl' ? 'h-5 w-5' : 'h-3 w-3'} />
+              {player.roleLabel || player.role}
+            </Badge>
           </div>
         )}
-        <h2 className={cn('font-display font-extrabold leading-[0.95]', size === 'xl' ? 'text-5xl sm:text-6xl xl:text-7xl' : size === 'lg' ? 'text-4xl sm:text-5xl' : 'line-clamp-2 text-3xl')}>{player.name}</h2>
+        {/* Line height after the size: a font-size class would otherwise replace it. */}
+        <h2 className={cn('font-display font-extrabold break-words', size === 'xl' ? 'text-[clamp(2.5rem,9.5cqw,4.75rem)]' : size === 'lg' ? 'text-4xl sm:text-5xl' : 'line-clamp-2 text-3xl', 'leading-[0.95]')}>{player.name}</h2>
         {details.length > 0 && <PlayerDetails details={details} size={size} qr={show.qr} />}
-        {show.basePrice && (
+        {show.basePrice && !priceOutside && (
           <div className={cn('mt-4 inline-flex items-baseline gap-3 rounded-2xl border border-gold/30 bg-gold/10', size === 'xl' ? 'px-5 py-2.5' : 'px-4 py-2')}>
             <span className={cn('font-semibold uppercase tracking-[0.18em] text-gold/80', size === 'xl' ? 'text-xs' : 'text-[10px]')}>Base price</span>
             <span className={cn('font-display font-black leading-none text-gold tabular', size === 'xl' ? 'text-4xl' : size === 'lg' ? 'text-3xl' : 'text-2xl')}>{money(basePrice, currency)}</span>
@@ -110,19 +137,40 @@ export function PlayerSpotlight({ player, basePrice, currency, size = 'lg', big,
  * The rest of the player's chosen details — availability, department, dates… — in their own panel beside
  * the bidding, so the player card stays clean. Links are listed separately (PlayerLinks), right below.
  */
-export function PlayerInfo({ player, size = 'md', className }: { player: PublicPlayer; size?: 'md' | 'xl'; className?: string }) {
+export function PlayerInfo({ player, size = 'md', className, tiles }: { player: PublicPlayer; size?: 'md' | 'xl'; className?: string; /** A row of tiles, for a wide panel */ tiles?: boolean }) {
   const info = splitDetails(player.details ?? []).info
   if (!info.length) return null
   const xl = size === 'xl'
+  if (tiles) {
+    return (
+      <Card className={cn(xl ? 'p-6' : 'p-5', className)}>
+        <h3 className="mb-4 section-label">Player info</h3>
+        <motion.ul key={player.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className={cn('grid gap-3', xl ? 'grid-cols-[repeat(auto-fill,minmax(250px,1fr))]' : 'grid-cols-[repeat(auto-fill,minmax(220px,1fr))]')}>
+          {info.map((d) => {
+            const Icon = detailIcon(d.label)
+            return (
+              <li key={d.key} className={cn('flex min-w-0 items-center gap-3 rounded-xl border border-white/10 bg-white/[0.04]', xl ? 'px-4 py-3' : 'px-3.5 py-2.5')}>
+                {Icon && <span className={cn('grid shrink-0 place-items-center rounded-lg bg-lime-glow/10 text-lime-glow', xl ? 'h-12 w-12' : 'h-10 w-10')}><Icon className={xl ? 'h-6 w-6' : 'h-5 w-5'} /></span>}
+                <span className="min-w-0">
+                  <span className={cn('line-clamp-2 font-semibold uppercase leading-tight tracking-wider text-ink-200', xl ? 'text-base' : 'text-sm')} title={d.label}>{d.label}</span>
+                  <span className={cn('mt-0.5 block truncate font-bold text-white', xl ? 'text-2xl' : 'text-base')} title={d.value}>{briefValue(d.value)}</span>
+                </span>
+              </li>
+            )
+          })}
+        </motion.ul>
+      </Card>
+    )
+  }
   return (
     <Card className={cn('p-5', className)}>
-      <h3 className="mb-3 text-xs font-semibold uppercase tracking-[0.2em] text-ink-400">Player info</h3>
+      <h3 className="mb-3 section-label">Player info</h3>
       {/* One line per item: the short label on the left, the answer on the right (full text on hover). */}
       <motion.ul key={player.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="divide-y divide-white/5">
         {info.map((d) => (
           <li key={d.key} className={cn('flex items-center justify-between gap-4', xl ? 'py-3' : 'py-2', 'first:pt-0 last:pb-0')}>
-            <span className={cn('min-w-0 shrink truncate text-ink-400', xl ? 'text-base' : 'text-sm')} title={d.label}>{d.label}</span>
-            <span className={cn('min-w-0 max-w-[60%] truncate text-right font-semibold text-ink-100', xl ? 'text-lg' : 'text-sm')} title={d.value}>{briefValue(d.value)}</span>
+            <span className={cn('min-w-0 shrink truncate text-ink-300', xl ? 'text-lg' : 'text-sm')} title={d.label}>{d.label}</span>
+            <span className={cn('min-w-0 max-w-[60%] truncate text-right font-semibold text-white', xl ? 'text-xl' : 'text-sm')} title={d.value}>{briefValue(d.value)}</span>
           </li>
         ))}
       </motion.ul>
@@ -141,7 +189,7 @@ export function PlayerLinks({ player, qr, size = 'md', className }: { player: Pu
   return (
     // QR codes: a compact square box sized to the code, not a full-width panel.
     <Card className={cn(qr ? 'w-fit p-4' : 'p-5', className)}>
-      <h3 className="mb-3 text-xs font-semibold uppercase tracking-[0.2em] text-ink-400">{qr ? 'Scan' : 'Links'}</h3>
+      <h3 className="mb-3 section-label">{qr ? 'Scan' : 'Links'}</h3>
       <motion.ul key={player.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className={qr ? 'flex flex-wrap gap-4' : 'divide-y divide-white/5'}>
         {links.map((d) => {
           const url = asLink(d.value)!
@@ -176,10 +224,15 @@ function PlayerDetails({ details, size, qr }: { details: ScreenDetail[]; size: '
   const scores = shown.filter((d) => asScore(d.value, d.max))
   const words = shown.filter((d) => !asScore(d.value, d.max))
   // Tile headings: large and bright enough to read from the back of the hall.
-  const heading = cn('truncate font-bold uppercase tracking-wider text-lime-glow', xl ? 'text-sm' : size === 'lg' ? 'text-xs' : 'text-[11px]')
-  const tile = cn('min-w-0 rounded-xl border border-white/10 bg-white/[0.05] text-left', xl ? 'px-3.5 py-2' : size === 'lg' ? 'px-3 py-1.5' : 'px-2.5 py-1.5')
+  const heading = cn('flex min-w-0 items-center gap-1.5 font-bold uppercase leading-tight tracking-wider text-lime-glow', xl ? 'text-lg' : size === 'lg' ? 'text-xs' : 'text-[11px]')
+  // A cricket icon in front of the heading: a bat for batting, a ball for bowling…
+  const label = (d: ScreenDetail) => {
+    const Icon = detailIcon(d.label)
+    return <>{Icon && <Icon className={cn('shrink-0', xl ? 'h-5 w-5' : 'h-3.5 w-3.5')} />}<span className={xl ? 'truncate' : 'truncate'}>{d.label}</span></>
+  }
+  const tile = cn('min-w-0 rounded-xl border border-white/10 bg-white/[0.05] text-left', xl ? 'px-4 py-3' : size === 'lg' ? 'px-3 py-1.5' : 'px-2.5 py-1.5')
   // Wide cards: each group is a row of tiles that wraps only when they don't fit. Phones: a two-column grid.
-  const row = cn('gap-2', size === 'md' ? 'grid grid-cols-2' : cn('flex flex-wrap', xl ? 'justify-center lg:justify-start' : 'justify-center sm:justify-start'))
+  const row = cn('gap-2', size === 'md' ? 'grid grid-cols-2' : xl ? 'grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-2.5' : 'flex flex-wrap justify-center sm:justify-start')
   return (
     <div className="mt-4 space-y-2">
       {words.length > 0 && (
@@ -194,16 +247,16 @@ function PlayerDetails({ details, size, qr }: { details: ScreenDetail[]; size: '
                 <li key={d.key} className={cn('flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.05] text-left', xl ? 'px-3 py-2.5' : 'px-2.5 py-2')}>
                   <span className="rounded-lg bg-white p-1.5"><QRCodeSVG value={link} size={xl ? 96 : size === 'lg' ? 72 : 56} level="M" /></span>
                   <span className="min-w-0">
-                    <span className={cn('block', heading)}>{d.label}</span>
+                    <span className={heading}>{label(d)}</span>
                     <span className={cn('block font-semibold text-ink-100', xl ? 'text-base' : 'text-sm')}>Scan to open</span>
                   </span>
                 </li>
               )
             }
             return (
-              <li key={d.key} className={cn(tile, long && size === 'md' && 'col-span-2', size !== 'md' && 'max-w-[20rem] flex-none')}>
-                <p className={heading} title={d.label}>{d.label}</p>
-                <p className={cn('font-semibold text-ink-100', long && size === 'md' ? 'line-clamp-3' : 'truncate', xl ? 'text-lg' : 'text-sm')} title={d.value}>{size !== 'md' ? briefValue(d.value) : d.value}</p>
+              <li key={d.key} className={cn(tile, long && size === 'md' && 'col-span-2', size === 'lg' && 'max-w-[20rem] flex-none')}>
+                <p className={heading} title={d.label}>{label(d)}</p>
+                <p className={cn('font-semibold text-white', long && size === 'md' ? 'line-clamp-3' : 'truncate', xl ? 'text-2xl' : 'text-sm')} title={d.value}>{size !== 'md' ? briefValue(d.value) : d.value}</p>
               </li>
             )
           })}
@@ -214,14 +267,14 @@ function PlayerDetails({ details, size, qr }: { details: ScreenDetail[]; size: '
           {scores.map((d) => {
             const score = asScore(d.value, d.max)!
             return (
-              <li key={d.key} className={cn(tile, size !== 'md' && 'min-w-[8rem] max-w-[16rem] flex-1')}>
-                <p className={heading} title={d.label}>{d.label}</p>
-                <p className={cn('font-display font-black tabular', xl ? 'text-2xl' : 'text-lg')}>
+              <li key={d.key} className={cn(tile, size === 'lg' && 'min-w-[8rem] max-w-[16rem] flex-1')}>
+                <p className={heading} title={d.label}>{label(d)}</p>
+                <p className={cn('font-display font-black tabular', xl ? 'text-3xl' : 'text-lg')}>
                   {score.n}
                   {/* The scale, readable from a distance: "/5" next to the score. */}
                   <span className={cn('ml-0.5 font-bold text-ink-200', xl ? 'text-lg' : 'text-sm')}>/{score.max}</span>
                 </p>
-                <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-white/10">
+                <div className={cn('mt-1 overflow-hidden rounded-full bg-white/10', xl ? 'h-2' : 'h-1.5')}>
                   <div className="h-full rounded-full bg-lime-bright" style={{ width: `${(score.n / score.max) * 100}%` }} />
                 </div>
               </li>
@@ -250,22 +303,27 @@ export function BidTimer({ endsAt, skew, total }: { endsAt: string | null; skew:
   )
 }
 
-/** The big number. */
-export function BidDisplay({ snap, skew, size = 'lg', timer = true }: { snap: Snapshot; skew: number; size?: 'md' | 'lg' | 'xl'; timer?: boolean }) {
+/**
+ * The big number. `fill` stretches the card to its row's height (beside the player card) and sizes the
+ * number to the card's width, so any amount fits; `showBase` adds the player's base price at the foot.
+ */
+export function BidDisplay({ snap, skew, size = 'lg', timer = true, showBase, fill }: { snap: Snapshot; skew: number; size?: 'md' | 'lg' | 'xl'; timer?: boolean; showBase?: boolean; fill?: boolean }) {
   const c = snap.current!
   const cur = snap.tournament.currency
   const leader = snap.teams.find((t) => t.id === c.leadingTeamId)
   const amount = c.currentBid ?? c.basePrice
   const status = c.player.status
+  // Narrower per character as the amount grows ("₹4,000" vs "₹12,50,000"), capped for short amounts.
+  const fluidSize = fill ? { fontSize: `min(${size === 'xl' ? 8.5 : 6}rem, ${(128 / money(amount, cur).length).toFixed(1)}cqw)` } : undefined
   return (
-    <div className="relative overflow-hidden rounded-3xl border border-white/10 bg-ink-950/60 p-6">
+    <div className={cn('relative overflow-hidden rounded-3xl border border-white/10 bg-ink-950/60 p-6', fill && '@container flex h-full flex-col')}>
       {leader && <motion.div key={leader.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="pointer-events-none absolute inset-0" style={{ background: `radial-gradient(600px 200px at 0% 100%, ${leader.color}33, transparent 70%)` }} />}
       {/* Fixed-height rows: the countdown and leading-team chip only appear once bidding starts, and the card must not grow when they do. */}
       <div className="relative flex min-h-10 items-center justify-between gap-3">
-        <p className="text-xs font-semibold uppercase tracking-[0.25em] text-ink-400">{c.currentBid === null ? (status === 'LIVE' ? 'Opening at' : status === 'UNSOLD' ? 'No bids' : 'Base') : status === 'SOLD' ? 'Sold for' : 'Current bid'}</p>
+        <p className={cn('section-label', size === 'xl' && 'text-base')}>{c.currentBid === null ? (status === 'LIVE' ? 'Opening at' : status === 'UNSOLD' ? 'No bids' : 'Base') : status === 'SOLD' ? 'Sold for' : 'Current bid'}</p>
         {timer && status === 'LIVE' && c.currentBid !== null && <BidTimer endsAt={c.timerEndsAt} skew={skew} total={snap.tournament.bidTimerSec} />}
       </div>
-      <motion.p key={amount} initial={{ scale: 1.08 }} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 400, damping: 18 }} className={cn('relative mt-1 origin-left font-display font-black tabular leading-none', status === 'SOLD' ? 'text-gold' : 'text-white', size === 'xl' ? 'text-7xl sm:text-8xl xl:text-[9rem]' : size === 'lg' ? 'text-6xl sm:text-7xl' : 'text-5xl')}>
+      <motion.p key={amount} initial={{ scale: 1.08 }} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 400, damping: 18 }} style={fluidSize} className={cn('relative origin-left whitespace-nowrap font-display font-black tabular leading-none', fill ? 'my-auto py-4' : 'mt-1', status === 'SOLD' ? 'text-gold' : 'text-white', !fill && (size === 'xl' ? 'text-7xl sm:text-8xl xl:text-[9rem]' : size === 'lg' ? 'text-6xl sm:text-7xl' : 'text-5xl'))}>
         <AnimatedNumber value={amount} format={(n) => money(n, cur)} />
       </motion.p>
       <div className={cn('relative mt-4 flex items-center', size === 'xl' ? 'min-h-14' : 'min-h-[46px]')}>
@@ -283,14 +341,21 @@ export function BidDisplay({ snap, skew, size = 'lg', timer = true }: { snap: Sn
           )}
         </AnimatePresence>
       </div>
+      {showBase && (
+        <div className={cn('relative mt-4 flex items-center justify-between gap-3 border-t border-white/10 pt-3')}>
+          <span className={cn('font-bold uppercase tracking-[0.18em] text-gold/85', size === 'xl' ? 'text-sm' : 'text-xs')}>Base price</span>
+          <span className={cn('font-display font-black leading-none text-gold tabular', size === 'xl' ? 'text-3xl' : 'text-2xl')}>{money(c.basePrice, cur)}</span>
+        </div>
+      )}
     </div>
   )
 }
 
-export function BidHistory({ snap, limit = 8 }: { snap: Snapshot; limit?: number }) {
+export function BidHistory({ snap, limit = 8, size = 'md' }: { snap: Snapshot; limit?: number; size?: 'md' | 'xl' }) {
+  const xl = size === 'xl'
   const teams = useMemo(() => new Map(snap.teams.map((t) => [t.id, t])), [snap.teams])
   const bids = snap.current?.bids.slice(0, limit) ?? []
-  if (!bids.length) return <p className="py-4 text-center text-sm text-ink-400">No bids yet</p>
+  if (!bids.length) return <p className={cn('py-4 text-center text-ink-300', xl ? 'text-lg' : 'text-sm')}>No bids yet</p>
   // Team logo, name and amount large enough to read across a hall; the newest bid is highlighted in the team colour.
   return (
     <ul className="space-y-1.5">
@@ -306,13 +371,13 @@ export function BidHistory({ snap, limit = 8 }: { snap: Snapshot; limit?: number
               className={cn('flex items-center gap-3 rounded-xl px-2.5', i === 0 ? 'border-2 py-2' : 'border border-transparent py-1.5')}
               style={i === 0 ? { background: `${t?.color}26`, borderColor: `${t?.color}88` } : undefined}
             >
-              <Avatar src={t?.logoUrl} name={t?.shortName ?? '?'} size={i === 0 ? 40 : 32} rounded="xl" color={t?.color} />
+              <Avatar src={t?.logoUrl} name={t?.shortName ?? '?'} size={xl ? (i === 0 ? 52 : 40) : i === 0 ? 40 : 32} rounded="xl" color={t?.color} />
               <div className="min-w-0 flex-1">
-                <p className={cn('truncate font-bold', i === 0 ? 'text-base' : 'text-sm')}>{t?.name ?? 'Team'}</p>
-                {i === 0 && <p className="text-[11px] font-semibold uppercase tracking-wider" style={{ color: t?.color && tintText(t.color) }}>Leading</p>}
+                <p className={cn('truncate font-bold', xl ? (i === 0 ? 'text-2xl' : 'text-xl') : i === 0 ? 'text-base' : 'text-sm')}>{t?.name ?? 'Team'}</p>
+                {i === 0 && <p className={cn('font-semibold uppercase tracking-wider', xl ? 'text-sm' : 'text-[11px]')} style={{ color: t?.color && tintText(t.color) }}>Leading</p>}
               </div>
               {b.source === 'REMOTE' && <Smartphone className="h-4 w-4 shrink-0 text-ink-400" aria-label="Bid from phone" />}
-              <span className={cn('font-display font-black tabular', i === 0 ? 'text-xl' : 'text-base text-ink-200')}>{money(b.amount, snap.tournament.currency)}</span>
+              <span className={cn('font-display font-black tabular', xl ? (i === 0 ? 'text-3xl' : 'text-2xl text-ink-200') : i === 0 ? 'text-xl' : 'text-base text-ink-200')}>{money(b.amount, snap.tournament.currency)}</span>
             </motion.li>
           )
         })}
@@ -349,27 +414,53 @@ export function TeamPurses({ snap, compact, highlightId }: { snap: Snapshot; com
 }
 
 /**
- * Every team's purse at a glance, as small tiles that wrap into a few rows,
- * so the control room and big screen never need scrolling to compare purses.
+ * Every team's purse at a glance, as tiles that wrap into a few rows, so the control room and big screen never
+ * need scrolling to compare purses. `xl` (the live screens) shows each team's logo and name, the purse left in
+ * large type, the squad filled and the max bid, with a bar of the purse still left.
  */
-export function PurseBoard({ snap, highlightId, className, teamHref }: { snap: Snapshot; highlightId?: string | null; className?: string; teamHref?: (teamId: string) => string }) {
+export function PurseBoard({ snap, highlightId, className, teamHref, size = 'md' }: { snap: Snapshot; highlightId?: string | null; className?: string; teamHref?: (teamId: string) => string; size?: 'md' | 'xl' }) {
   const cur = snap.tournament.currency
   const full = snap.tournament.teamPurse
+  const xl = size === 'xl'
   return (
-    <ul className={cn('grid grid-cols-[repeat(auto-fill,minmax(132px,1fr))] gap-2', className)} aria-label="Team purses">
+    <ul className={cn('grid gap-2', xl ? 'grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-3' : 'grid-cols-[repeat(auto-fill,minmax(132px,1fr))]', className)} aria-label="Team purses">
       {snap.teams.map((t) => {
         const pct = full ? Math.max(0, Math.min(100, (t.purse / full) * 100)) : 0
         const leading = highlightId === t.id
         const href = teamHref?.(t.id)
+        const done = t.squadSize >= snap.tournament.maxSquad
         // With a link, the tile opens that team's squad in a new tab so the auction keeps running here.
         const Tile = href ? 'a' : 'div'
         return (
           <li
             key={t.id}
-            className={cn('relative overflow-hidden rounded-xl border bg-white/[0.03] transition-colors', leading ? 'border-2' : 'border-white/[0.07]', href && 'hover:border-white/25')}
+            className={cn('relative overflow-hidden border bg-white/[0.03] transition-colors', xl ? 'rounded-2xl' : 'rounded-xl', leading ? 'border-2' : 'border-white/[0.07]', href && 'hover:border-white/25')}
             style={leading ? { borderColor: t.color, background: `color-mix(in oklab, ${t.color} 14%, transparent)` } : undefined}
             title={`${t.name}: ${money(t.purse, cur)} left · ${t.squadSize}/${snap.tournament.maxSquad} players · max bid ${money(t.maxBid, cur)}${href ? ' — open squad in a new tab' : ''}`}
           >
+            {xl ? (
+              <div className="px-4 py-3">
+                <div className="pointer-events-none absolute inset-y-0 left-0 w-1" style={{ background: t.color }} />
+                <div className="flex items-center gap-3">
+                  <Avatar src={t.logoUrl} name={t.shortName} size={40} rounded="xl" color={t.color} />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-lg font-bold leading-tight">{t.name}</p>
+                    <p className="text-sm font-semibold text-ink-300 tabular">{t.squadSize}/{snap.tournament.maxSquad} players{done ? ' · full' : ''}</p>
+                  </div>
+                  {leading && <span className="rounded-full px-2 py-0.5 text-[11px] font-black uppercase tracking-wider" style={{ background: `${t.color}33`, color: tintText(t.color) }}>Leading</span>}
+                </div>
+                <div className="mt-2.5 flex items-end justify-between gap-2">
+                  <p className="font-display text-3xl font-black leading-none text-lime-glow tabular">
+                    <AnimatedNumber value={t.purse} format={(n) => moneyShort(n, cur)} />
+                    <span className="ml-1.5 text-sm font-bold uppercase tracking-wider text-ink-300">left</span>
+                  </p>
+                  {!done && <p className="text-right text-sm text-ink-300">Max bid <b className="font-display text-lg text-white tabular">{moneyShort(t.maxBid, cur)}</b></p>}
+                </div>
+                <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/10">
+                  <div className="h-full rounded-full transition-[width] duration-500" style={{ width: `${pct}%`, background: t.color }} />
+                </div>
+              </div>
+            ) : (
             <Tile {...(href ? { href, target: '_blank', rel: 'noopener' } : {})} className="block px-2.5 py-2">
             <div className="flex items-center gap-1.5">
               <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: t.color }} />
@@ -383,6 +474,7 @@ export function PurseBoard({ snap, highlightId, className, teamHref }: { snap: S
               <div className="h-full rounded-full transition-[width] duration-500" style={{ width: `${pct}%`, background: t.color }} />
             </div>
             </Tile>
+            )}
           </li>
         )
       })}
@@ -397,22 +489,23 @@ export function RecentSales({ snap, limit = 6, size = 'md' }: { snap: Snapshot; 
   const xl = size === 'xl'
   if (!sales.length) return <p className={cn('py-4 text-center text-ink-400', xl ? 'text-base' : 'text-sm')}>No buys yet</p>
   return (
-    <ul className={xl ? 'space-y-3' : 'space-y-2'}>
+    <ul className={xl ? 'space-y-4' : 'space-y-2'}>
       <AnimatePresence initial={false}>
         {sales.map((p) => {
           const t = teams.get(p.soldTeamId!)
           return (
-            <motion.li key={p.id} initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} className={cn('flex items-center', xl ? 'gap-4' : 'gap-3')}>
-              <Avatar src={p.photoUrl} name={p.name} size={xl ? 48 : 32} />
+            <motion.li key={p.id} initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} className={cn('flex min-w-0 items-center', xl ? 'gap-4' : 'gap-3')}>
+              <Avatar src={p.photoUrl} name={p.name} size={xl ? 60 : 36} />
               <div className="min-w-0 flex-1">
-                <p className={cn('truncate', xl ? 'text-xl font-semibold' : 'text-sm font-medium')}>{p.name}</p>
-                {/* A div, not a p: the team logo is a block element, which a paragraph can't hold. */}
-                <div className={cn('flex items-center truncate font-semibold', xl ? 'gap-2 text-base' : 'gap-1.5 text-xs')} style={{ color: t?.color && tintText(t.color) }}>
-                  <Avatar src={t?.logoUrl} name={t?.shortName ?? '?'} size={xl ? 22 : 16} rounded="xl" color={t?.color} />
-                  <span className="truncate">{t?.name}</span>
+                <p className={cn('truncate font-semibold leading-tight', xl ? 'text-2xl' : 'text-sm')}>{p.name}</p>
+                {/* A div, not a p: the team logo is a block element, which a paragraph can't hold. The logo keeps its
+                    size and the name shrinks (with an ellipsis), so a long team name never spills out of the row. */}
+                <div className={cn('mt-1 flex min-w-0 items-center font-semibold leading-none', xl ? 'gap-2 text-lg' : 'gap-1.5 text-xs')} style={{ color: t?.color && tintText(t.color) }}>
+                  <Avatar src={t?.logoUrl} name={t?.shortName ?? '?'} size={xl ? 26 : 16} color={t?.color} className="shrink-0" />
+                  <span className="min-w-0 truncate py-0.5">{t?.name}</span>
                 </div>
               </div>
-              <span className={cn('shrink-0 font-mono font-semibold text-gold', xl ? 'text-2xl font-bold' : 'text-sm')}>{moneyShort(p.soldPrice, snap.tournament.currency)}</span>
+              <span className={cn('shrink-0 font-display font-black text-gold tabular', xl ? 'text-3xl' : 'text-sm')}>{moneyShort(p.soldPrice, snap.tournament.currency)}</span>
             </motion.li>
           )
         })}

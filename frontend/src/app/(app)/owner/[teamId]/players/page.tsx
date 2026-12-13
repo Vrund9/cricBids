@@ -43,7 +43,7 @@ export default function OwnerPlayersPage() {
         </div>
         <div className="flex gap-1 rounded-xl border border-white/10 p-1" role="radiogroup" aria-label="Status">
           {STATUSES.map((s) => (
-            <button key={s.key} role="radio" aria-checked={status === s.key} onClick={() => setStatus(s.key)} className={cn('rounded-lg px-3 py-1.5 text-xs font-semibold transition', status === s.key ? 'bg-white/10 text-white' : 'text-ink-400 hover:text-white')}>
+            <button key={s.key} role="radio" aria-checked={status === s.key} onClick={() => setStatus(s.key)} className={cn('rounded-lg px-3 py-1.5 text-sm font-semibold transition', status === s.key ? 'bg-white/10 text-white' : 'text-ink-300 hover:text-white')}>
               {s.label}
             </button>
           ))}
@@ -56,10 +56,10 @@ export default function OwnerPlayersPage() {
         />
       </div>
       <div className="no-scrollbar flex gap-1.5 overflow-x-auto">
-        <RoleChip active={!role} onClick={() => setRole(null)}>All roles <span className="text-ink-400">{view.players.length}</span></RoleChip>
+        <RoleChip active={!role} onClick={() => setRole(null)}>All roles <span className="text-ink-300">{view.players.length}</span></RoleChip>
         {ROLES.map((r) => (
           <RoleChip key={r} active={role === r} onClick={() => setRole(r)} color={roleMeta(r).color}>
-            {ROLE_LABEL[r]}s <span className="text-ink-400">{view.players.filter((p) => normRole(p.role) === r).length}</span>
+            {ROLE_LABEL[r]}s <span className="text-ink-300">{view.players.filter((p) => normRole(p.role) === r).length}</span>
           </RoleChip>
         ))}
       </div>
@@ -81,7 +81,7 @@ export default function OwnerPlayersPage() {
 
 function RoleChip({ active, onClick, color, children }: { active: boolean; onClick: () => void; color?: string; children: React.ReactNode }) {
   return (
-    <button onClick={onClick} aria-pressed={active} className={cn('inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition', active ? 'border-white/25 bg-white/10 text-white' : 'border-white/10 text-ink-300 hover:text-white')}>
+    <button onClick={onClick} aria-pressed={active} className={cn('inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-sm font-semibold transition', active ? 'border-white/25 bg-white/10 text-white' : 'border-white/10 text-ink-300 hover:text-white')}>
       {color && <span className="h-1.5 w-1.5 rounded-full" style={{ background: color }} />}
       {children}
     </button>
