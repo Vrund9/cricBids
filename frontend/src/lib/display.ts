@@ -145,6 +145,16 @@ export function splitDetails(details: ScreenDetail[]) {
   }
 }
 
+/** Extra columns where at least one player has a web link — the choices for linking player names. */
+export function linkColumns(players: Pick<Player, 'extra'>[]) {
+  return extraHeadings(players).filter((h) => players.some((p) => asLink(String(p.extra?.[h] ?? '')))).map(extraKey)
+}
+
+/** The player's profile link from the organiser's chosen column (`nameLink`), if they have one. */
+export function profileUrlOf(p: Pick<Player, 'extra'>, nameLink: string | null | undefined) {
+  return nameLink ? asLink(String(p.extra?.[nameLink.slice(EXTRA_PREFIX.length)] ?? '')) : null
+}
+
 /** A link shown in little space: "cricheroes.com/…" instead of the whole address. */
 export function linkLabel(url: string) {
   try {

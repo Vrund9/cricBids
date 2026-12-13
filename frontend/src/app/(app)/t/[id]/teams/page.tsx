@@ -6,12 +6,13 @@ import { motion } from 'motion/react'
 import { Check, ChevronRight, Copy, ImagePlus, KeyRound, LayoutGrid, Lock, Plus, RefreshCw, Smartphone, Trash2, UserCheck, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { useTournament } from '@/components/tournament-context'
-import { Avatar, Button, Card, Field, Input, Modal, Select, Switch, fadeUp, stagger } from '@/components/ui'
+import { Avatar, Button, Card, Field, Input, Modal, PlayerName, Select, Switch, fadeUp, stagger } from '@/components/ui'
 import { useCopy } from '@/components/share'
 import { api, isPlanLimit, SITE_URL, uploadImage } from '@/lib/api'
 import { useImageCrop } from '@/components/image-crop'
 import { money, moneyShort } from '@/lib/format'
 import type { Player, Team, TeamOwnerLogin, Tournament } from '@/lib/types'
+import { profileUrlOf } from '@/lib/display'
 import { useConfirm } from '@/components/confirm'
 
 const PALETTE = ['#3B82F6', '#EF4444', '#F59E0B', '#10B981', '#8B5CF6', '#EC4899', '#06B6D4', '#F97316', '#84CC16', '#6366F1', '#14B8A6', '#E11D48', '#A855F7', '#0EA5E9', '#22C55E', '#EAB308']
@@ -307,7 +308,7 @@ function Retained({ team, t, players, onChange }: { team: Team; t: Tournament; p
           {mine.map((p) => (
             <li key={p.id} className="flex items-center gap-2 text-sm">
               <Avatar src={p.photoUrl} name={p.name} size={24} />
-              <span className="min-w-0 flex-1 truncate">{p.name}</span>
+              <PlayerName name={p.name} url={profileUrlOf(p, t.display.nameLink)} className="min-w-0 flex-1 truncate" />
               <span className="font-mono text-xs text-gold">{p.soldPrice ? moneyShort(p.soldPrice, t.currency) : 'free'}</span>
               <button className="rounded p-1 text-ink-400 hover:bg-white/5 hover:text-rose-hot" onClick={() => release(p)} aria-label={`Release ${p.name}`}><X className="h-3.5 w-3.5" /></button>
             </li>

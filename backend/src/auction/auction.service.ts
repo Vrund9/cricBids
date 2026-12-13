@@ -3,6 +3,7 @@ import { PrismaService } from '../prisma/prisma.service'
 import { RealtimeService } from '../realtime/realtime.service'
 import { TournamentsService } from '../tournaments/tournaments.service'
 import { basePriceFor, maxBidFor, nextBidAmount, parseIncrements } from '../common/auction-rules'
+import { displayOf, profileUrl } from '../common/display'
 import { ordinal, shuffle } from '../common/util'
 import { planLimit, PRICING } from '../common/plans'
 import { resetPurses } from '../tournaments/retention'
@@ -523,6 +524,7 @@ export class AuctionService {
       this.prisma.player.findMany({ where: { tournamentId }, orderBy: [{ soldPrice: { sort: 'desc', nulls: 'last' } }, { serial: 'asc' }] }),
       this.prisma.bid.count({ where: { tournamentId } }),
     ])
-    return { tournament: t, teams, players, bidCount }
+    const { nameLink } = displayOf(t.displaySettings)
+    return { tournament: t, teams, players: players.map((p) => ({ ...p, profileUrl: profileUrl(p.extra, nameLink) })), bidCount }
   }
 }

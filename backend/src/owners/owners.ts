@@ -8,7 +8,7 @@ import { AuthUser, CurrentUser, JwtAuthGuard } from '../auth/jwt.guard'
 import { PrismaService } from '../prisma/prisma.service'
 import { TournamentsService } from '../tournaments/tournaments.service'
 import { maxBidFor } from '../common/auction-rules'
-import { columnScales, displayOf, EXTRA_PREFIX, screenDetails } from '../common/display'
+import { columnScales, displayOf, EXTRA_PREFIX, profileUrl, screenDetails } from '../common/display'
 
 class CreateOwnerDto {
   @Transform(({ value }) => (typeof value === 'string' ? value.trim().toLowerCase() : value))
@@ -163,7 +163,7 @@ export class OwnersService {
       tournament,
       teamId,
       teams: teams.map(({ _count, ...t }) => ({ ...t, squadSize: _count.players, maxBid: maxBidFor(t.purse, _count.players, tournament) })),
-      players: rows.map(({ extra, ...p }) => ({ ...p, details: screenDetails({ extra }, fields, scales, display.labels) })),
+      players: rows.map(({ extra, ...p }) => ({ ...p, details: screenDetails({ extra }, fields, scales, display.labels), profileUrl: profileUrl(extra, display.nameLink) })),
       ...shortlist,
     }
   }
