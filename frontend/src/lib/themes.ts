@@ -44,7 +44,7 @@ export function themeBackground(theme: Partial<ThemeConfig> | null | undefined, 
   }
 }
 
-export type ThemePreset = 'floodlight' | 'royal' | 'crimson' | 'emerald' | 'saffron' | 'violet' | 'ocean'
+export type ThemePreset = 'floodlight' | 'royal' | 'crimson' | 'emerald' | 'saffron' | 'violet' | 'ocean' | 'amethyst'
 
 interface Palette {
   name: string
@@ -64,6 +64,8 @@ export const THEMES: Record<ThemePreset, Palette> = {
   saffron: { name: 'Saffron', vibe: 'Warm festival colours', accent: '#ff9933', gold: '#ffd700', second: '#2ee59d', ink: ['#0d0702', '#140b04', '#1b1007', '#23150a', '#2f1d0f'] },
   violet: { name: 'Violet', vibe: 'Neon league night', accent: '#b388ff', gold: '#ffcf5c', second: '#ff7ad9', ink: ['#07040f', '#0b0716', '#110b20', '#170f2a', '#211639'] },
   ocean: { name: 'Ocean', vibe: 'Coastal cool cyan', accent: '#22d3ee', gold: '#fbbf24', second: '#818cf8', ink: ['#020a10', '#041019', '#071722', '#0b1e2c', '#10293b'] },
+  // Brand palette "Amethyst Focus": deep #380d6f grounds, lavender #d9c3ff / #a077f8 accents, coral #f5858f for prices.
+  amethyst: { name: 'Amethyst', vibe: 'Deep purple, lavender & coral', accent: '#d9c3ff', gold: '#f5858f', second: '#a077f8', ink: ['#12052a', '#1a0840', '#240c55', '#2e1168', '#3c1a82'] },
 }
 
 export function palette(theme?: Partial<ThemeConfig> | null) {
@@ -87,9 +89,9 @@ export function themeStyle(theme?: Partial<ThemeConfig> | null): CSSProperties {
     // Screens are always dark: pin every token light mode would otherwise flip.
     '--color-ink-600': '#222c41',
     '--color-ink-500': '#34405a',
-    '--color-ink-400': '#5b6783',
-    '--color-ink-300': '#8a94ad',
-    '--color-ink-200': '#b8c0d4',
+    '--color-ink-400': '#8b96b0',
+    '--color-ink-300': '#a9b2c7',
+    '--color-ink-200': '#c6cddd',
     '--color-ink-100': '#e3e7f0',
     '--color-white': '#ffffff',
     '--color-rose-hot': '#ff4d6d',

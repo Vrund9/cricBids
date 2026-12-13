@@ -195,8 +195,8 @@ function DetailsSummary() {
       <dl className="mt-5 divide-y divide-white/5">
         {rows.map(([label, value]) => (
           <div key={label} className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 py-3">
-            <dt className="text-sm text-ink-400">{label}</dt>
-            <dd className="max-w-xl text-right text-sm font-semibold">{value}</dd>
+            <dt className="text-[15px] font-medium text-ink-200">{label}</dt>
+            <dd className="max-w-xl text-right text-[15px] font-semibold text-white">{value}</dd>
           </div>
         ))}
       </dl>

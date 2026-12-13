@@ -4,7 +4,8 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { ArrowLeft, ExternalLink, Shield, Star, Users, Wallet, X } from 'lucide-react'
+import { ArrowLeft, BarChart3, ExternalLink, Gavel, PiggyBank, Shield, Star, Users, Wallet, X } from 'lucide-react'
+import { StumpsIcon } from '@/components/cricket-icons'
 import { toast } from 'sonner'
 import { Avatar, EmptyState, PageLoader, StatusBadge } from '@/components/ui'
 import { LocalDate } from '@/components/local-date'
@@ -25,6 +26,8 @@ interface OwnerCtx {
   snap: Snapshot | null
   conn: ConnState
   viewers: number
+  /** Server clock offset, for bid countdowns */
+  skew: number
 }
 
 const Ctx = createContext<OwnerCtx | null>(null)
@@ -37,12 +40,16 @@ export function useOwner() {
 
 const TABS = [
   { href: '', label: 'My team', icon: Shield },
+  { href: '/bought', label: 'Bought players', icon: Gavel },
+  { href: '/field', label: 'On the field', icon: StumpsIcon },
+  { href: '/analytics', label: 'Squad balance', icon: BarChart3 },
+  { href: '/purse', label: 'Purse tracker', icon: PiggyBank },
   { href: '/players', label: 'Players', icon: Users },
   { href: '/shortlist', label: 'Shortlist', icon: Star },
   { href: '/balance', label: 'Balance sheet', icon: Wallet },
 ]
 
-/** A team owner's area for one team: their squad and analysis, the player list, and their shortlist. */
+/** A team owner's area for one team: the live player, their squad and analysis, every team's buys, the player list and their shortlist. */
 export function OwnerFrame({ teamId, children }: { teamId: string; children: React.ReactNode }) {
   const [view, setView] = useState<OwnerView | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -61,7 +68,7 @@ export function OwnerFrame({ teamId, children }: { teamId: string; children: Rea
   }, [teamId])
 
   // The public live link keeps purses, sales and the player on the block up to date.
-  const { state: snap, conn, viewers } = useLiveAuction({ liveToken: view?.tournament.liveToken })
+  const { state: snap, conn, viewers, skew } = useLiveAuction({ liveToken: view?.tournament.liveToken })
   // Refetch only when a sale, unsold call or new player changes the picture — not on every bid.
   const changeKey = snap ? `${snap.counts.sold}|${snap.counts.unsold}|${snap.counts.available}|${snap.tournament.status}|${snap.current?.player.id ?? ''}|${snap.current?.player.status ?? ''}` : ''
   useEffect(() => {
@@ -114,7 +121,7 @@ export function OwnerFrame({ teamId, children }: { teamId: string; children: Rea
   if (!view) return <PageLoader />
   const team = view.teams.find((t) => t.id === view.teamId)!
   return (
-    <Ctx.Provider value={{ view, team, shortlist: set, toggle, ranges, setRange, snap, conn, viewers }}>
+    <Ctx.Provider value={{ view, team, shortlist: set, toggle, ranges, setRange, snap, conn, viewers, skew }}>
       <Header teamId={teamId} />
       <ShortlistAlert />
       <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6">{children}</div>

@@ -153,7 +153,7 @@ export function UpgradeProvider({ children }: { children: React.ReactNode }) {
                 <span className={cn('grid h-6 w-6 shrink-0 place-items-center rounded-full border-2', pro ? 'border-gold bg-gold-bright text-on-gold' : 'border-white/25')}>{pro && <Check className="h-3.5 w-3.5" />}</span>
               </div>
             </button>
-            <p className="text-center text-xs font-semibold uppercase tracking-[0.2em] text-ink-400">or pick only what you need</p>
+            <p className="text-center section-label">or pick only what you need</p>
             <div className={cn('space-y-4 transition-opacity', pro && 'pointer-events-none opacity-40')}>
 
             <AddOnRow icon={<Shield className="h-5 w-5" />} title="Extra teams" hint={`${info.limits.includedTeams} teams free · ₹${price.perExtraTeam} for each team above that (max ${info.limits.teamCap})`}>

@@ -151,8 +151,8 @@ function TeamDetail({ team, squad, currency, href }: { team: Team; squad: Player
           <p className="text-sm text-ink-400">{team.ownerName ? `Owner: ${team.ownerName} · ` : ''}{squad.length} players</p>
         </div>
         <dl className="flex gap-6 text-right text-sm">
-          <div><dt className="text-xs text-ink-400">Spent</dt><dd className="font-display text-xl font-bold text-gold">{money(spent, currency)}</dd></div>
-          <div><dt className="text-xs text-ink-400">Purse left</dt><dd className="font-display text-xl font-bold">{money(team.purse, currency)}</dd></div>
+          <div><dt className="text-xs font-semibold uppercase tracking-wider text-ink-300">Spent</dt><dd className="font-display text-xl font-bold text-gold">{money(spent, currency)}</dd></div>
+          <div><dt className="text-xs font-semibold uppercase tracking-wider text-ink-300">Purse left</dt><dd className="font-display text-xl font-bold">{money(team.purse, currency)}</dd></div>
         </dl>
         <Link href={href} className="inline-flex h-10 items-center gap-2 rounded-xl border border-white/15 px-4 text-sm font-semibold hover:bg-white/5"><LayoutGrid className="h-4 w-4" /> Field view</Link>
       </div>

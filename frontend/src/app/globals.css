@@ -13,9 +13,10 @@
   --color-ink-700: #182031;
   --color-ink-600: #222c41;
   --color-ink-500: #34405a;
-  --color-ink-400: #5b6783;
-  --color-ink-300: #8a94ad;
-  --color-ink-200: #b8c0d4;
+  /* Labels and secondary text: bright enough to read on a projector or a dim laptop screen. */
+  --color-ink-400: #8b96b0;
+  --color-ink-300: #a9b2c7;
+  --color-ink-200: #c6cddd;
   --color-ink-100: #e3e7f0;
 
   --color-lime-glow: #c8ff2e;
@@ -83,7 +84,7 @@
     --color-ink-700: #eef2f7;
     --color-ink-600: #dde3ec;
     --color-ink-500: #c3cbd8;
-    --color-ink-400: #6b7489;
+    --color-ink-400: #586176;
     --color-ink-300: #4c556b;
     --color-ink-200: #2f374b;
     --color-ink-100: #161c2c;
@@ -219,6 +220,18 @@
   }
 
   .hairline { border: 1px solid var(--border); }
+
+  /* Card headings ("Bidding", "Player info", "Still available"): large, bold and light so they read from across a room. */
+  .section-label {
+    font-size: 0.8125rem;
+    line-height: 1.25rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.16em;
+    color: var(--color-ink-200);
+  }
+  /* Projector view: a size up again for the back of the hall. */
+  .projector-stage .section-label { font-size: 1.0625rem; line-height: 1.5rem; letter-spacing: 0.14em; color: var(--color-ink-100); }
 
   /* Selectable option tiles (theme pickers etc.): a clear outline and, in light mode, a lift. */
   .tile {

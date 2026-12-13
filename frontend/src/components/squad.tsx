@@ -57,7 +57,8 @@ export function squadNeeds(squad: SquadPlayer[], maxSquad: number): RoleNeed[] {
 }
 
 /** Bar per role: how many the team has against the suggested balance. */
-export function RoleBalance({ needs }: { needs: RoleNeed[] }) {
+/** Each role against its target. Pass `icon` to lead each row with an icon instead of a colour dot. */
+export function RoleBalance({ needs, icon }: { needs: RoleNeed[]; icon?: (role: Role, color: string) => React.ReactNode }) {
   return (
     <ul className="space-y-3">
       {ROLES.map((role) => {
@@ -68,14 +69,14 @@ export function RoleBalance({ needs }: { needs: RoleNeed[] }) {
           <li key={role}>
             <div className="mb-1 flex items-center justify-between text-sm">
               <span className="inline-flex items-center gap-2 font-medium">
-                <span className="h-2 w-2 rounded-full" style={{ background: rm.color }} /> {ROLE_LABEL[role]}
+                {icon ? icon(role, rm.color) : <span className="h-2 w-2 rounded-full" style={{ background: rm.color }} />} {ROLE_LABEL[role]}s
               </span>
               <span className="tabular text-ink-300">
                 <b className="text-ink-100">{n.have}</b> / {n.target}
                 {n.gap > 0 ? <span className="ml-2 text-xs text-gold">need {n.gap}</span> : <CheckCircle2 className="ml-2 inline h-3.5 w-3.5 text-lime-glow" />}
               </span>
             </div>
-            <div className="h-2 overflow-hidden rounded-full bg-white/5">
+            <div className="h-2.5 overflow-hidden rounded-full bg-white/5">
               <motion.div className="h-full rounded-full" style={{ background: rm.color }} initial={{ width: 0 }} animate={{ width: `${pct}%` }} transition={{ type: 'spring', stiffness: 80, damping: 20 }} />
             </div>
           </li>
@@ -210,7 +211,7 @@ export function FieldView({ squad, color, currency, maxSquad }: { squad: SquadPl
       </div>
       {xi.bench.length > 0 && (
         <div className="mt-4">
-          <p className="mb-2 text-xs font-semibold uppercase tracking-[0.2em] text-ink-400">Bench ({xi.bench.length})</p>
+          <p className="mb-2 section-label">Bench ({xi.bench.length})</p>
           <div className="flex flex-wrap gap-2">
             {xi.bench.map((p) => (
               <span key={p.id} className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.03] py-1 pl-1 pr-3 text-xs">

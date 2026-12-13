@@ -77,7 +77,7 @@ export default function OwnerShortlistPage() {
 function Section({ title, count, children }: { title: string; count: number; children: React.ReactNode }) {
   return (
     <Card className="overflow-hidden">
-      <h2 className="border-b border-white/5 px-5 py-3.5 text-xs font-semibold uppercase tracking-[0.2em] text-ink-400">{title} ({count})</h2>
+      <h2 className="border-b border-white/5 px-5 py-3.5 section-label">{title} ({count})</h2>
       {count ? <ul className="divide-y divide-white/5">{children}</ul> : <p className="p-6 text-center text-sm text-ink-400">Nobody here.</p>}
     </Card>
   )

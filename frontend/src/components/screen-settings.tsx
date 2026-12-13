@@ -152,7 +152,7 @@ export function ScreenSettings() {
           <div className="@3xl:sticky @3xl:top-24 @3xl:self-start">
             <Card className="overflow-hidden">
               <div className="flex items-center justify-between gap-3 border-b border-white/5 px-4 py-3">
-                <p className="text-xs font-semibold uppercase tracking-[0.2em] text-ink-400">Live preview</p>
+                <p className="section-label">Live preview</p>
                 <div className="flex items-center gap-3">
                   <div className="inline-flex rounded-lg border border-white/10 p-0.5 text-xs font-semibold">
                     {(['projector', 'screen'] as const).map((v) => (

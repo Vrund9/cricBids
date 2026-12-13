@@ -168,7 +168,10 @@ export class PlayersService {
 
   async update(tournamentId: string, playerId: string, userId: string, dto: UpdatePlayerDto) {
     const { player } = await this.ownedPlayer(tournamentId, playerId, userId)
-    const { approved, ...input } = dto
+    const { approved, ...rest } = dto
+    // The validated DTO carries every field it declares, unset ones as `undefined`: keep only what the
+    // request actually sent, so saving just a new photo can't reset the role or wipe the other details.
+    const input = Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined)) as typeof rest
     const [fields] = await this.fitCategories(tournamentId, [input])
     const data: Record<string, unknown> = {}
     const mapped = this.toData({ ...player, ...fields, name: fields.name ?? player.name } as NewPlayer)
@@ -223,6 +226,28 @@ export class PlayersService {
     })
     this.realtime.stateChanged(tournamentId)
     return { ok: true }
+  }
+
+  /** Deletes the chosen players, skipping any that are live or already sold (they can't be deleted). */
+  async bulkRemove(tournamentId: string, userId: string, ids: string[]) {
+    await this.tournaments.editable(tournamentId, userId)
+    const targets = await this.prisma.player.findMany({
+      where: { tournamentId, id: { in: ids }, status: { notIn: ['LIVE', 'SOLD'] } },
+      select: { id: true },
+    })
+    const gone = new Set(targets.map((t) => t.id))
+    await this.prisma.$transaction(async (tx) => {
+      await tx.player.deleteMany({ where: { id: { in: [...gone] } } })
+      const state = await tx.auctionState.findUnique({ where: { tournamentId } })
+      if (state?.queue.some((id) => gone.has(id))) {
+        await tx.auctionState.update({
+          where: { tournamentId },
+          data: { queue: state.queue.filter((id) => !gone.has(id)), version: { increment: 1 } },
+        })
+      }
+    })
+    if (gone.size) this.realtime.stateChanged(tournamentId)
+    return { deleted: gone.size, skipped: ids.length - gone.size }
   }
 
   async bulkApprove(tournamentId: string, userId: string, ids: string[], approved: boolean) {
