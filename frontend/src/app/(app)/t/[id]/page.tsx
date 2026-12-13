@@ -6,7 +6,7 @@ import { motion } from 'motion/react'
 import { ArrowRight, Check, ClipboardList, Crown, FileDown, FileSpreadsheet, Gavel, ListChecks, Radio, Trophy, Users } from 'lucide-react'
 import { toast } from 'sonner'
 import { useTournament } from '@/components/tournament-context'
-import { Avatar, Button, Card, fadeUp, stagger } from '@/components/ui'
+import { Avatar, Button, Card, PlayerName, fadeUp, stagger } from '@/components/ui'
 import { BigScreenLinks, ShareLink } from '@/components/share'
 import { Tour } from '@/components/tour'
 import { CricketScene } from '@/components/cricket-scene'
@@ -206,7 +206,7 @@ function CompletedOverview() {
                   <motion.li key={p.id} variants={fadeUp} className="relative rounded-2xl border border-white/10 bg-white/[0.02] p-4 text-center">
                     {i === 0 && <Crown className="absolute right-3 top-3 h-4 w-4 text-gold" />}
                     <Avatar src={p.photoUrl} name={p.name} size={56} rounded="xl" className="mx-auto" />
-                    <p className="mt-2 truncate text-sm font-semibold">{p.name}</p>
+                    <p className="mt-2 truncate text-sm font-semibold"><PlayerName name={p.name} url={p.profileUrl} /></p>
                     <p className="truncate text-xs" style={{ color: team?.color && tintText(team.color) }}>{team?.name}</p>
                     <p className="mt-1 font-display text-xl font-black text-gold">{moneyShort(p.soldPrice, cur)}</p>
                   </motion.li>

@@ -5,7 +5,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { ChevronDown, ExternalLink, Target } from 'lucide-react'
 import { ROLE_LABEL, normRole } from '@/components/squad'
 import { ShortlistStar } from '@/components/team-squad'
-import { Avatar, Badge, Button, Input } from '@/components/ui'
+import { Avatar, Badge, Button, Input, PlayerName } from '@/components/ui'
 import { asLink, asScore, briefValue, linkLabel } from '@/lib/display'
 import { moneyShort, roleMeta } from '@/lib/format'
 import { OWNER_BUILTINS, columnValue, type OwnerColumn } from '@/lib/owner-columns'
@@ -47,11 +47,24 @@ export function PlayerRow({ p, base, currency, soldTo, mine, on, onToggle, range
     <li className={cn(p.status === 'LIVE' && 'bg-rose-hot/5')}>
       <div className="flex items-center gap-3 px-4 py-3">
         <span className="hidden w-8 shrink-0 text-right font-mono text-sm text-ink-300 sm:inline">#{p.serial}</span>
-        <button onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+        {/* A div, not a <button>: the name inside can be a link to the player's profile. */}
+        <div
+          role="button"
+          tabIndex={0}
+          onClick={() => setOpen((o) => !o)}
+          onKeyDown={(e) => {
+            if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+              e.preventDefault()
+              setOpen((o) => !o)
+            }
+          }}
+          aria-expanded={open}
+          className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-lg text-left outline-none focus-visible:ring-2 focus-visible:ring-lime-glow/50"
+        >
           <Avatar src={p.photoUrl} name={p.name} size={44} />
           <span className="min-w-0 flex-1">
             <span className="flex flex-wrap items-center gap-2 text-base font-semibold">
-              <span className="truncate">{p.name}</span>
+              <PlayerName name={p.name} url={p.profileUrl} className="truncate" />
               <Badge color={rm.color}>{p.roleLabel || rm.short}</Badge>
               {p.status === 'LIVE' && <Badge color="#ff4d6d">on the block</Badge>}
             </span>
@@ -78,7 +91,7 @@ export function PlayerRow({ p, base, currency, soldTo, mine, on, onToggle, range
             )}
           </span>
           <ChevronDown className={cn('h-4 w-4 shrink-0 text-ink-400 transition-transform', open && 'rotate-180')} />
-        </button>
+        </div>
         <div className="w-20 shrink-0 text-right sm:w-36">
           {p.status === 'SOLD' ? (
             <>

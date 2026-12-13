@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common'
 import { PrismaService } from '../prisma/prisma.service'
 import { basePriceFor, maxBidFor, nextBidAmount, parseIncrements } from '../common/auction-rules'
 import { planInfo, PLAN_OWNER_SELECT, publicTheme } from '../common/plans'
-import { columnScales, displayOf, screenDetails } from '../common/display'
+import { columnScales, displayOf, profileUrl, screenDetails } from '../common/display'
 
 /** Fields that are safe to show on a public screen — never phone, email or custom answers. */
 export const PUBLIC_PLAYER_SELECT = {
@@ -121,7 +121,7 @@ export class SnapshotService {
       round: state?.round ?? 0,
       current: current
         ? {
-            player: (({ extra: _extra, ...p }) => ({ ...p, details: screenDetails(current, display.screenFields, scales, display.labels) }))(current),
+            player: (({ extra, ...p }) => ({ ...p, details: screenDetails(current, display.screenFields, scales, display.labels), profileUrl: profileUrl(extra, display.nameLink) }))(current),
             basePrice: base,
             currentBid: state!.currentBid,
             leadingTeamId: state!.leadingTeamId,

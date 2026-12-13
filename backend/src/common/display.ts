@@ -13,6 +13,8 @@ export interface DisplaySettings {
   screen: ScreenParts
   /** The organiser's own names for fields on screen, by key; anything not renamed gets a short automatic label */
   labels: Record<string, string>
+  /** The sheet column (`x:<heading>`) holding each player's profile link (e.g. CricHeroes); their name opens it. Null: names aren't links. */
+  nameLink: string | null
 }
 
 /**
@@ -66,6 +68,28 @@ export const DEFAULT_DISPLAY: DisplaySettings = {
   screenFields: [...SCREEN_BUILTINS],
   screen: ALL_ON,
   labels: {},
+  nameLink: null,
+}
+
+/** A valid name-link column: an extra column key, or null to turn it off. Anything else keeps `base`. */
+function cleanNameLink(raw: unknown, base: string | null): string | null {
+  if (raw === null) return null
+  if (typeof raw === 'string' && raw.startsWith(EXTRA_PREFIX) && raw.length > EXTRA_PREFIX.length && raw.length <= 130) return raw
+  return base
+}
+
+/** A cell that is a web link ("https://…" or "www.…"), as a full URL. Mirrors asLink in frontend/src/lib/display.ts. */
+export function asLink(value: unknown): string | null {
+  const v = String(value ?? '').trim()
+  if (/^https?:\/\/\S+$/i.test(v)) return v
+  if (/^www\.\S+\.\S+$/i.test(v)) return `https://${v}`
+  return null
+}
+
+/** The player's profile link from the organiser's chosen column, if they have one. */
+export function profileUrl(extra: unknown, nameLink: string | null): string | null {
+  if (!nameLink || !extra || typeof extra !== 'object') return null
+  return asLink((extra as Record<string, unknown>)[nameLink.slice(EXTRA_PREFIX.length)])
 }
 
 /** Renamed labels: valid keys only, trimmed to 40 characters; an empty name removes the rename. */
@@ -106,6 +130,7 @@ export function displayOf(raw: unknown): DisplaySettings {
     screenFields: clean(d.screenFields, SCREEN_BUILTINS) ?? DEFAULT_DISPLAY.screenFields,
     screen: cleanParts(d.screen, ALL_ON),
     labels: cleanLabels(d.labels, {}),
+    nameLink: cleanNameLink(d.nameLink, null),
   }
 }
 
@@ -118,6 +143,7 @@ export function mergeDisplay(stored: unknown, patch: Partial<Record<keyof Displa
     // Only the switches sent are changed; the rest keep their saved value.
     screen: cleanParts(patch.screen, cur.screen),
     labels: cleanLabels(patch.labels, cur.labels),
+    nameLink: cleanNameLink(patch.nameLink, cur.nameLink),
   }
 }
 

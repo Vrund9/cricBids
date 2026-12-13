@@ -3,12 +3,12 @@
 import { useMemo, useState } from 'react'
 import { motion } from 'motion/react'
 import { AlertTriangle, CheckCircle2, Shuffle } from 'lucide-react'
-import { Avatar, Button } from './ui'
+import { Avatar, Button, PlayerName } from './ui'
 import { moneyShort, roleMeta, tintText } from '@/lib/format'
 import type { Player } from '@/lib/types'
 
 /** The player fields the squad tools need — owners get players without contact details, so nothing more is required. */
-export type SquadPlayer = Pick<Player, 'id' | 'name' | 'role' | 'photoUrl' | 'soldPrice' | 'retained'>
+export type SquadPlayer = Pick<Player, 'id' | 'name' | 'role' | 'photoUrl' | 'soldPrice' | 'retained' | 'profileUrl'>
 import { cn } from '@/lib/cn'
 
 export const ROLES = ['Wicket-keeper', 'Batsman', 'All-rounder', 'Bowler'] as const
@@ -151,9 +151,7 @@ function FieldPlayer({ p, color, currency, tag }: { p: SquadPlayer; color: strin
           </span>
         )}
       </div>
-      <span title={p.name} className="mt-1.5 block max-w-full truncate rounded-md px-2 py-0.5 text-center text-[11px] font-semibold leading-tight sm:text-xs" style={{ background: 'rgba(10,14,22,0.82)', color: ON_FIELD }}>
-        {p.name}
-      </span>
+      <PlayerName name={p.name} url={p.profileUrl} title={p.name} className="mt-1.5 block max-w-full truncate rounded-md px-2 py-0.5 text-center text-[11px] font-semibold leading-tight sm:text-xs" style={{ background: 'rgba(10,14,22,0.82)', color: ON_FIELD }} />
       <span className="mt-0.5 font-mono text-[11px] font-bold" style={{ color: ON_FIELD }}>
         {p.soldPrice ? moneyShort(p.soldPrice, currency) : p.retained ? 'Retained' : '—'}
       </span>
@@ -216,7 +214,7 @@ export function FieldView({ squad, color, currency, maxSquad }: { squad: SquadPl
             {xi.bench.map((p) => (
               <span key={p.id} className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.03] py-1 pl-1 pr-3 text-xs">
                 <Avatar src={p.photoUrl} name={p.name} size={22} />
-                {p.name}
+                <PlayerName name={p.name} url={p.profileUrl} />
                 <span className="font-bold" style={{ color: tintText(roleMeta(p.role).color) }}>{roleMeta(p.role).short}</span>
               </span>
             ))}
