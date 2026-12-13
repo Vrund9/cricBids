@@ -376,7 +376,7 @@ export default function ControlRoom() {
               )}
               {/* Below the bid buttons so the auctioneer never scrolls past purses to bid. */}
               <Card className="p-3">
-                <h3 className="mb-2 flex items-center justify-between gap-2 px-1 text-xs font-semibold uppercase tracking-[0.2em] text-ink-400">
+                <h3 className="mb-2 flex items-center justify-between gap-2 px-1 section-label">
                   Purses <span className="normal-case tracking-normal text-ink-400">Tap a team to open its squad in a new tab</span>
                 </h3>
                 <PurseBoard snap={snap} highlightId={cur?.leadingTeamId} teamHref={(id) => `/t/${t.id}/teams/${id}`} />
@@ -401,12 +401,12 @@ export default function ControlRoom() {
           {cur && <PlayerLinks player={cur.player} qr={false} className="hidden xl:block" />}
           {cur && (
             <Card className="p-5">
-              <h3 className="mb-3 text-xs font-semibold uppercase tracking-[0.2em] text-ink-400">Bids on {cur.player.name.split(' ')[0]}</h3>
+              <h3 className="mb-3 section-label">Bids on {cur.player.name.split(' ')[0]}</h3>
               <BidHistory snap={snap} />
             </Card>
           )}
           <Card className="p-5">
-            <h3 className="mb-3 text-xs font-semibold uppercase tracking-[0.2em] text-ink-400">Recent buys</h3>
+            <h3 className="mb-3 section-label">Recent buys</h3>
             <RecentSales snap={snap} />
           </Card>
         </aside>

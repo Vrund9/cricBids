@@ -4,7 +4,7 @@ import { TournamentsService } from './tournaments.service'
 import { TeamsService } from './teams.service'
 import { PlayersService } from './players.service'
 import {
-  BulkApproveDto, BulkCategoryDto, CreateTournamentDto, DisplaySettingsDto, ImportPlayersDto, PlayerInputDto, RetainDto, RotateTokenDto,
+  BulkApproveDto, BulkCategoryDto, BulkDeleteDto, CreateTournamentDto, DisplaySettingsDto, ImportPlayersDto, PlayerInputDto, RetainDto, RotateTokenDto,
   TeamCountDto, TeamDto, UpdatePlayerDto, UpdateTeamDto, UpdateTournamentDto,
 } from './tournament.dto'
 
@@ -137,6 +137,12 @@ export class TournamentsController {
   @HttpCode(200)
   category(@CurrentUser() u: AuthUser, @Param('id') id: string, @Body() dto: BulkCategoryDto) {
     return this.players.bulkCategory(id, u.id, dto.ids, dto.category)
+  }
+
+  @Post(':id/players/delete')
+  @HttpCode(200)
+  removePlayers(@CurrentUser() u: AuthUser, @Param('id') id: string, @Body() dto: BulkDeleteDto) {
+    return this.players.bulkRemove(id, u.id, dto.ids)
   }
 
   @Patch(':id/players/:playerId')

@@ -46,33 +46,33 @@ export function PlayerRow({ p, base, currency, soldTo, mine, on, onToggle, range
   return (
     <li className={cn(p.status === 'LIVE' && 'bg-rose-hot/5')}>
       <div className="flex items-center gap-3 px-4 py-3">
-        <span className="hidden w-8 shrink-0 text-right font-mono text-xs text-ink-400 sm:inline">#{p.serial}</span>
+        <span className="hidden w-8 shrink-0 text-right font-mono text-sm text-ink-300 sm:inline">#{p.serial}</span>
         <button onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex min-w-0 flex-1 items-center gap-3 text-left">
-          <Avatar src={p.photoUrl} name={p.name} size={40} />
+          <Avatar src={p.photoUrl} name={p.name} size={44} />
           <span className="min-w-0 flex-1">
-            <span className="flex flex-wrap items-center gap-2 text-sm font-semibold">
+            <span className="flex flex-wrap items-center gap-2 text-base font-semibold">
               <span className="truncate">{p.name}</span>
               <Badge color={rm.color}>{p.roleLabel || rm.short}</Badge>
               {p.status === 'LIVE' && <Badge color="#ff4d6d">on the block</Badge>}
             </span>
             {facts.length ? (
-              <span className="mt-1 flex flex-wrap gap-1">
+              <span className="mt-1.5 flex flex-wrap gap-1.5">
                 {facts.slice(0, SHOWN).map(({ c, v, plain }) => {
                   const link = asLink(v)
                   return (
-                    <span key={c.key} className="inline-flex max-w-[16rem] items-baseline gap-1 truncate rounded-md border border-white/5 bg-white/[0.04] px-1.5 py-0.5 text-[11px]" title={`${c.label}: ${v}`}>
-                      {!plain && <span className="shrink-0 text-ink-400">{c.label}</span>}
+                    <span key={c.key} className="inline-flex max-w-[16rem] items-baseline gap-1 truncate rounded-md border border-white/5 bg-white/[0.04] px-2 py-0.5 text-[13px]" title={`${c.label}: ${v}`}>
+                      {!plain && <span className="shrink-0 text-ink-300">{c.label}</span>}
                       <span className="truncate font-semibold text-ink-100">{link ? linkLabel(link) : briefValue(v)}</span>
                     </span>
                   )
                 })}
-                {facts.length > SHOWN && <span className="rounded-md px-1.5 py-0.5 text-[11px] font-semibold text-lime-glow">+{facts.length - SHOWN} more</span>}
+                {facts.length > SHOWN && <span className="rounded-md px-1.5 py-0.5 text-[13px] font-semibold text-lime-glow">+{facts.length - SHOWN} more</span>}
               </span>
             ) : (
-              <span className="block truncate text-xs text-ink-400">{ROLE_LABEL[normRole(p.role)]}</span>
+              <span className="block truncate text-[13px] text-ink-300">{ROLE_LABEL[normRole(p.role)]}</span>
             )}
             {target && (
-              <span className="mt-0.5 inline-flex items-center gap-1 text-xs font-semibold text-gold">
+              <span className="mt-1 inline-flex items-center gap-1 text-[13px] font-semibold text-gold">
                 <Target className="h-3 w-3" /> Target {target}
               </span>
             )}
@@ -82,13 +82,13 @@ export function PlayerRow({ p, base, currency, soldTo, mine, on, onToggle, range
         <div className="w-20 shrink-0 text-right sm:w-36">
           {p.status === 'SOLD' ? (
             <>
-              <p className={cn('truncate text-xs font-semibold', mine ? 'text-lime-glow' : 'text-ink-200')}>{mine ? 'Your team' : soldTo?.shortName ?? 'Sold'}</p>
-              <p className="font-mono text-xs text-gold">{p.soldPrice ? moneyShort(p.soldPrice, currency) : 'Retained'}</p>
+              <p className={cn('truncate text-sm font-semibold', mine ? 'text-lime-glow' : 'text-ink-200')}>{mine ? 'Your team' : soldTo?.shortName ?? 'Sold'}</p>
+              <p className="font-mono text-sm text-gold">{p.soldPrice ? moneyShort(p.soldPrice, currency) : 'Retained'}</p>
             </>
           ) : (
             <>
-              <p className="text-[11px] text-ink-400">{p.status === 'UNSOLD' ? 'Unsold · base' : 'Base price'}</p>
-              <p className="font-mono text-xs font-semibold">{moneyShort(base, currency)}</p>
+              <p className="text-xs text-ink-300">{p.status === 'UNSOLD' ? 'Unsold · base' : 'Base price'}</p>
+              <p className="font-mono text-sm font-semibold">{moneyShort(base, currency)}</p>
             </>
           )}
         </div>
@@ -120,7 +120,7 @@ function PlayerFacts({ p }: { p: OwnerPlayer }) {
   const scores = details.filter((d) => asScore(d.value, d.max))
   const words = details.filter((d) => !asScore(d.value, d.max))
   const tile = 'min-w-0 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2.5'
-  const label = 'truncate text-[11px] font-bold uppercase tracking-wider text-lime-glow'
+  const label = 'truncate text-xs font-bold uppercase tracking-wider text-lime-glow'
   return (
     <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
       {scores.map((d) => {

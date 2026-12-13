@@ -148,6 +148,33 @@ export default function PlayersPage() {
     }
   }
 
+  const [deleting, setDeleting] = useState(false)
+  const bulkRemove = async () => {
+    const ids = [...selected]
+    // Live and sold players can't be deleted, so say up front how many will actually go.
+    const locked = players?.filter((p) => selected.has(p.id) && (p.status === 'LIVE' || p.status === 'SOLD')).length ?? 0
+    const n = ids.length - locked
+    if (!n) return toast.error('Live or sold players can’t be deleted')
+    const ok = await confirm({
+      title: `Delete ${n} player${n === 1 ? '' : 's'}?`,
+      message: `They’re taken off the player list and won’t come up in the auction. This can’t be undone.${locked ? ` ${locked} live or sold player${locked === 1 ? ' is' : 's are'} kept.` : ''}`,
+      confirmLabel: `Delete ${n} player${n === 1 ? '' : 's'}`,
+      danger: true,
+    })
+    if (!ok) return
+    setDeleting(true)
+    try {
+      const r = await api<{ deleted: number; skipped: number }>(`/tournaments/${t.id}/players/delete`, { body: { ids } })
+      toast.success(`${r.deleted} player${r.deleted === 1 ? '' : 's'} deleted${r.skipped ? ` · ${r.skipped} kept` : ''}`)
+      setSelected(new Set())
+      refresh()
+    } catch (e) {
+      toast.error((e as Error).message)
+    } finally {
+      setDeleting(false)
+    }
+  }
+
   const remove = async (p: Player) => {
     if (!(await confirm({ title: `Remove ${p.name}?`, message: 'They’re taken off the player list and won’t come up in the auction.', confirmLabel: 'Remove player', danger: true }))) return
     try {
@@ -254,6 +281,7 @@ export default function PlayersPage() {
                   <Button size="sm" variant="secondary" onClick={() => bulk(true)}><Check className="h-3.5 w-3.5" /> Approve</Button>
                   <Button size="sm" variant="ghost" onClick={() => bulk(false)}>Mark pending</Button>
                   {t.useCategories && <Button size="sm" variant="ghost" onClick={() => setCatOpen(true)}><Tag className="h-3.5 w-3.5" /> Set category</Button>}
+                  <Button size="sm" variant="danger" loading={deleting} onClick={bulkRemove}><Trash2 className="h-3.5 w-3.5" /> Delete</Button>
                   <button className="ml-auto text-ink-400 hover:text-white" onClick={() => setSelected(new Set())} aria-label="Clear selection"><X className="h-4 w-4" /></button>
                 </div>
               </motion.div>
@@ -295,7 +323,7 @@ export default function PlayersPage() {
                           <Avatar src={p.photoUrl} name={p.name} size={36} />
                           <div className="min-w-0">
                             <p className="truncate font-medium">{p.name}</p>
-                            <p className="truncate text-xs text-ink-400">#{p.serial}{p.city ? ` · ${p.city}` : ''}{p.source === 'FORM' ? ' · via form' : ''}</p>
+                            <p className="truncate text-[13px] text-ink-300">#{p.serial}{p.city ? ` · ${p.city}` : ''}{p.source === 'FORM' ? ' · via form' : ''}</p>
                             <div className="mt-1 flex flex-wrap items-center gap-1.5 md:hidden">
                               <Badge color={rm.color}>{p.roleLabel || rm.short}</Badge>
                               {t.useCategories && p.category && <Badge color="#ffb020">{p.category}</Badge>}
