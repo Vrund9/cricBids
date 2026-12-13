@@ -6,7 +6,7 @@ import { BarChart3, Crown, Gavel, Lock, Search, Sparkles, Star, Trophy, UserChec
 import { BidTimer, ConnIndicator, LiveDot } from './auction'
 import { roleIcon, detailIcon } from './cricket-icons'
 import { FieldView, NeedCallout, ROLE_LABEL, ROLES, RoleBalance, normRole, squadNeeds, type Role, type RoleNeed } from './squad'
-import { Avatar, Badge, Button, Card } from './ui'
+import { Avatar, Badge, Button, Card, PlayerName } from './ui'
 import { asLink, briefValue } from '@/lib/display'
 import { money, moneyShort, roleMeta, tintText } from '@/lib/format'
 import type { ConnState } from '@/lib/live'
@@ -179,7 +179,7 @@ export function OnTheBlock({ snap, skew = 0, tour, needs, slots, maxBid, shortli
             <Badge color={rm.color} className="gap-1.5 px-2.5 py-1 text-xs"><RoleIcon className="h-3.5 w-3.5" /> {p.roleLabel || p.role}</Badge>
             {p.category && <Badge color="#ffb020" className="px-2.5 py-1 text-xs">Category {p.category}</Badge>}
           </div>
-          <h4 className="mt-2 break-words font-display text-3xl font-extrabold leading-tight @2xl:text-4xl">{p.name}</h4>
+          <h4 className="mt-2 break-words font-display text-3xl font-extrabold leading-tight @2xl:text-4xl"><PlayerName name={p.name} url={p.profileUrl} /></h4>
           <p className={cn('mt-1 text-sm font-semibold', fit.tone)}>{fit.text}</p>
           {facts.length > 0 && (
             <ul className="mt-4 grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-2">
@@ -508,7 +508,7 @@ function TopBuys({ squad, players, teams, teamId, currency }: { squad: OwnerPlay
                   <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full font-display text-sm font-black" style={i < 3 ? { background: `${MEDALS[i]}26`, color: MEDALS[i] } : undefined}>{i + 1}</span>
                   <Avatar src={p.photoUrl} name={p.name} size={i === 0 ? 48 : 42} />
                   <div className="min-w-0 flex-1">
-                    <p className="flex items-center gap-1.5 truncate text-[15px] font-semibold">{p.name} {i === 0 && <Crown className="h-4 w-4 shrink-0 text-gold" />}</p>
+                    <p className="flex items-center gap-1.5 truncate text-[15px] font-semibold"><PlayerName name={p.name} url={p.profileUrl} className="truncate" /> {i === 0 && <Crown className="h-4 w-4 shrink-0 text-gold" />}</p>
                     <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-semibold">
                       <span className="inline-flex items-center gap-1" style={{ color: tintText(rm.color) }}><RoleGlyph role={p.role} color={rm.color} size="h-3.5 w-3.5" /> {ROLE_LABEL[normRole(p.role)]}</span>
                       {p.category && <span className="text-gold">Cat {p.category}</span>}
@@ -653,7 +653,7 @@ function PlayerCard({ p, color, currency, mine, tag }: { p: OwnerPlayer; color: 
       </div>
       <div className="h-0.5" style={{ background: rm.color }} />
       <div className="p-3 text-center">
-        <p className="truncate text-[15px] font-semibold" title={p.name}>{p.name}</p>
+        <p className="truncate text-[15px] font-semibold"><PlayerName name={p.name} url={p.profileUrl} title={p.name} /></p>
         <p className="mt-0.5 truncate text-xs text-ink-300">{facts || ROLE_LABEL[role]}</p>
         <p className="mt-2 font-display text-lg font-black text-gold tabular">{p.soldPrice ? money(p.soldPrice, currency) : 'Free'}</p>
         {mine ? (
@@ -712,7 +712,7 @@ function ScoutList({ players, t, maxBid, currency, shortlist }: { players: Owner
               <Avatar src={p.photoUrl} name={p.name} size={40} />
               <div className="min-w-0 flex-1">
                 <p className="flex items-center gap-2 truncate text-[15px] font-semibold text-white">
-                  <span className="truncate">{p.name}</span>
+                  <PlayerName name={p.name} url={p.profileUrl} className="truncate" />
                   {p.status === 'LIVE' && <Badge color="#ff4d6d">on the block</Badge>}
                   {p.status === 'UNSOLD' && <span className="text-xs font-semibold text-ink-300">unsold</span>}
                 </p>

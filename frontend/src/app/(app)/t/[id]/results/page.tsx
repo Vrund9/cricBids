@@ -7,7 +7,7 @@ import { Crown, Download, FileDown, FileSpreadsheet, ImageIcon, LayoutGrid, Shar
 import { toast } from 'sonner'
 import { useTournament } from '@/components/tournament-context'
 import { CricketScene } from '@/components/cricket-scene'
-import { Avatar, Badge, Button, Card, EmptyState, Modal, PageLoader, Select, Spinner, fadeUp, stagger } from '@/components/ui'
+import { Avatar, Badge, Button, Card, EmptyState, Modal, PageLoader, PlayerName, Select, Spinner, fadeUp, stagger } from '@/components/ui'
 import { api } from '@/lib/api'
 import { exportResults } from '@/lib/excel'
 import { money, moneyShort, roleMeta, tintText } from '@/lib/format'
@@ -75,7 +75,7 @@ export default function ResultsPage() {
                     {i === 0 && <Crown className="absolute right-4 top-4 h-5 w-5 text-gold" />}
                     <p className="absolute left-4 top-4 font-display text-2xl font-black text-white/10">#{i + 1}</p>
                     <Avatar src={p.photoUrl} name={p.name} size={76} rounded="xl" className="mx-auto" />
-                    <p className="mt-3 truncate font-semibold">{p.name}</p>
+                    <p className="mt-3 truncate font-semibold"><PlayerName name={p.name} url={p.profileUrl} /></p>
                     <p className="truncate text-xs" style={{ color: tm?.color && tintText(tm.color) }}>{tm?.name}</p>
                     <p className="mt-2 font-display text-2xl font-black text-gold">{moneyShort(p.soldPrice, cur)}</p>
                   </Card>
@@ -101,7 +101,7 @@ export default function ResultsPage() {
                     {squad.map((p) => (
                       <li key={p.id} className="flex items-center gap-3 px-4 py-2">
                         <Avatar src={p.photoUrl} name={p.name} size={28} />
-                        <span className="min-w-0 flex-1 truncate text-sm">{p.name}</span>
+                        <PlayerName name={p.name} url={p.profileUrl} className="min-w-0 flex-1 truncate text-sm" />
                         <span className="text-[10px] font-bold" style={{ color: tintText(roleMeta(p.role).color) }}>{roleMeta(p.role).short}</span>
                         <span className="w-20 text-right font-mono text-xs text-gold">{money(p.soldPrice, cur)}</span>
                       </li>
@@ -125,7 +125,7 @@ export default function ResultsPage() {
               {unsold.map((p) => (
                 <li key={p.id} className="flex items-center gap-3 border-white/5 px-4 py-2.5 sm:border-b">
                   <Avatar src={p.photoUrl} name={p.name} size={30} />
-                  <span className="min-w-0 flex-1 truncate text-sm">{p.name}</span>
+                  <PlayerName name={p.name} url={p.profileUrl} className="min-w-0 flex-1 truncate text-sm" />
                   <span className="text-[10px] font-bold" style={{ color: tintText(roleMeta(p.role).color) }}>{roleMeta(p.role).short}</span>
                 </li>
               ))}
@@ -179,7 +179,7 @@ function TeamDetail({ team, squad, currency, href }: { team: Team; squad: Player
                 <td className="px-2 py-2.5">
                   <div className="flex items-center gap-3">
                     <Avatar src={p.photoUrl} name={p.name} size={32} />
-                    <span className="font-medium">{p.name}</span>
+                    <PlayerName name={p.name} url={p.profileUrl} className="font-medium" />
                     {p.retained && <Badge color="#ffb020">retained</Badge>}
                   </div>
                 </td>

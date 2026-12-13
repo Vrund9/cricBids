@@ -1,14 +1,14 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ExternalLink, MonitorPlay, Projector } from 'lucide-react'
+import { ExternalLink, Link2, MonitorPlay, Projector } from 'lucide-react'
 import { toast } from 'sonner'
 import { useTournament } from './tournament-context'
-import { Card, Input, Switch } from './ui'
+import { Card, Input, Select, Switch } from './ui'
 import { api } from '@/lib/api'
 import { cn } from '@/lib/cn'
 import { useLiveAuction } from '@/lib/live'
-import { BUILTIN_COLUMNS, SCREEN_PART_GROUPS, columnHeading, columnLabel, extraHeadings, extraKey, isExtra, screenParts } from '@/lib/display'
+import { BUILTIN_COLUMNS, SCREEN_PART_GROUPS, columnHeading, columnLabel, extraHeadings, extraKey, isExtra, linkColumns, profileUrlOf, screenParts } from '@/lib/display'
 import type { DisplaySettings, Player, ScreenPart } from '@/lib/types'
 
 /**
@@ -61,6 +61,10 @@ export function ScreenSettings() {
     else delete labels[key]
     void save({ labels: { [key]: clean } }, { ...display, labels })
   }
+
+  // Columns holding web links (a CricHeroes profile…): any of them can become the link behind every player's name.
+  const links = useMemo(() => linkColumns(players), [players])
+  const nameLinked = display.nameLink ? players.filter((p) => profileUrlOf(p, display.nameLink)).length : 0
 
   // The player on screen right now, so a switched-on detail they left empty can say why the preview didn't change.
   const { state: snap } = useLiveAuction({ liveToken: t.liveToken })
@@ -115,6 +119,27 @@ export function ScreenSettings() {
                 </div>
               </Card>
             ))}
+
+            <Card className="p-5 sm:p-6">
+              <div className="flex items-start gap-3">
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-lime-glow/10 text-lime-glow"><Link2 className="h-4 w-4" /></span>
+                <div className="min-w-0 flex-1">
+                  <h3 className="font-semibold">Link player names to a profile</h3>
+                  <p className="mt-1 text-sm text-ink-400">Pick the column with each player’s profile link (e.g. CricHeroes). Their name then opens that profile in a new tab wherever it’s listed — your player list, teams and results, and every team owner’s pages.</p>
+                </div>
+              </div>
+              {links.length ? (
+                <div className="mt-4 space-y-2">
+                  <Select aria-label="Profile link column" value={display.nameLink ?? ''} onChange={(e) => void save({ nameLink: e.target.value || null }, { ...display, nameLink: e.target.value || null })}>
+                    <option value="">Don’t link names</option>
+                    {links.map((k) => <option key={k} value={k}>{columnLabel(k, display.labels) === columnHeading(k) ? columnHeading(k) : `${columnLabel(k, display.labels)} — ${columnHeading(k)}`}</option>)}
+                  </Select>
+                  {display.nameLink && <p className="text-xs text-ink-300">{nameLinked} of {players.length} players have a link in this column; the rest show their name as plain text.</p>}
+                </div>
+              ) : (
+                <p className="mt-4 rounded-xl border border-dashed border-white/10 px-4 py-3 text-sm text-ink-300">None of your player columns has web links yet. Add a column like “CricHeroes profile” to your Excel or registration form and it shows up here.</p>
+              )}
+            </Card>
 
             <Card className="p-5 sm:p-6">
               <h3 className="font-semibold">Player details</h3>

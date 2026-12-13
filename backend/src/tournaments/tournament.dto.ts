@@ -61,6 +61,10 @@ export class DisplaySettingsDto {
   /** Renamed screen labels by field key; an empty name goes back to the automatic one. */
   @IsOptional() @IsObject()
   labels?: Record<string, string>
+
+  /** The sheet column whose link a player's name opens (`x:<heading>`), or null for plain names. */
+  @IsOptional() @IsString() @MaxLength(130)
+  nameLink?: string | null
 }
 
 export class UpdateTournamentDto {
