@@ -7,7 +7,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { ArrowLeft, BarChart3, ExternalLink, Gavel, PiggyBank, Shield, Star, Users, Wallet, X } from 'lucide-react'
 import { StumpsIcon } from '@/components/cricket-icons'
 import { toast } from 'sonner'
-import { Avatar, EmptyState, PageLoader, StatusBadge } from '@/components/ui'
+import { Avatar, EmptyState, PageLoader, PlayerName, StatusBadge } from '@/components/ui'
 import { LocalDate } from '@/components/local-date'
 import { api } from '@/lib/api'
 import { moneyShort } from '@/lib/format'
@@ -219,7 +219,7 @@ function ShortlistAlert() {
               <span className="hidden shrink-0 sm:block"><Avatar src={up.player.photoUrl} name={up.player.name} size={44} /></span>
               <div className="min-w-0 flex-1">
                 <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-gold sm:text-xs">Your shortlisted player is up!</p>
-                <p className="truncate font-display text-lg font-bold sm:text-xl">#{up.player.serial} {up.player.name}</p>
+                <p className="truncate font-display text-lg font-bold sm:text-xl">#{up.player.serial} <PlayerName name={up.player.name} url={up.player.profileUrl} /></p>
                 <p className="text-sm text-ink-300">
                   {up.currentBid ? 'Bid now' : 'Opening at'} <b className={over ? 'text-rose-hot' : 'text-white'}>{moneyShort(bid, t.currency)}</b>
                   {rangeText && <> · your range <b className="text-gold">{rangeText}</b></>}

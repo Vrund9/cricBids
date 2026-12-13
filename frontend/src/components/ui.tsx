@@ -4,7 +4,7 @@ import { Children, Fragment, forwardRef, isValidElement, useCallback, useEffect,
 import ReactSelect from 'react-select'
 import { createPortal } from 'react-dom'
 import { AnimatePresence, motion, useSpring, useTransform } from 'motion/react'
-import { Check, Eye, EyeOff, Loader2, X } from 'lucide-react'
+import { ArrowUpRight, Check, Eye, EyeOff, Loader2, X } from 'lucide-react'
 import { cn } from '@/lib/cn'
 import { initials } from '@/lib/format'
 
@@ -381,6 +381,28 @@ function retryPlan(src: string) {
   const plan = urls.slice(1).map((url) => ({ url, wait: 0 }))
   PHOTO_RETRY_MS.forEach((wait, i) => urls.forEach((u, j) => plan.push({ url: retryUrl(u, i + 1), wait: j ? 0 : wait })))
   return plan
+}
+
+/**
+ * A player's name that opens their profile (e.g. CricHeroes) in a new tab when the organiser links names to
+ * one; plain text otherwise. Clicks don't reach the row or card around it.
+ */
+export function PlayerName({ name, url, className, title, style }: { name: string; url?: string | null; className?: string; title?: string; style?: React.CSSProperties }) {
+  if (!url) return <span className={className} title={title} style={style}>{name}</span>
+  return (
+    <a
+      href={url}
+      target="_blank"
+      rel="noopener noreferrer"
+      onClick={(e) => e.stopPropagation()}
+      title={title ?? `Open ${name}’s profile`}
+      style={style}
+      className={cn('underline decoration-white/25 decoration-dotted underline-offset-4 transition hover:text-lime-glow hover:decoration-lime-glow', className)}
+    >
+      {name}
+      <ArrowUpRight aria-hidden className="ml-0.5 inline h-[0.8em] w-[0.8em] align-baseline opacity-60" />
+    </a>
+  )
 }
 
 /**

@@ -10,14 +10,14 @@ import { ImportWizard } from '@/components/import-wizard'
 import { ShareLink } from '@/components/share'
 import { PlayersNav } from '@/components/players-nav'
 import { CricketScene } from '@/components/cricket-scene'
-import { Avatar, Badge, Button, Card, EmptyState, Field, Input, Modal, PageLoader, Select, StatusBadge } from '@/components/ui'
+import { Avatar, Badge, Button, Card, EmptyState, Field, Input, Modal, PageLoader, PlayerName, Select, StatusBadge } from '@/components/ui'
 import { api, SITE_URL, uploadImage } from '@/lib/api'
 import { useImageCrop } from '@/components/image-crop'
 import { downloadTemplate, exportPlayers } from '@/lib/excel'
 import { money, roleMeta } from '@/lib/format'
 import { useLiveAuction } from '@/lib/live'
 import type { DisplaySettings, Player } from '@/lib/types'
-import { BUILTIN_COLUMNS, columnHeading, columnLabel, extraHeadings, extraKey, isExtra } from '@/lib/display'
+import { BUILTIN_COLUMNS, columnHeading, columnLabel, extraHeadings, extraKey, isExtra, profileUrlOf } from '@/lib/display'
 import { cn } from '@/lib/cn'
 import { useConfirm } from '@/components/confirm'
 
@@ -322,7 +322,7 @@ export default function PlayersPage() {
                         <div className="flex items-center gap-3">
                           <Avatar src={p.photoUrl} name={p.name} size={36} />
                           <div className="min-w-0">
-                            <p className="truncate font-medium">{p.name}</p>
+                            <p className="truncate font-medium"><PlayerName name={p.name} url={profileUrlOf(p, t.display.nameLink)} /></p>
                             <p className="truncate text-[13px] text-ink-300">#{p.serial}{p.city ? ` · ${p.city}` : ''}{p.source === 'FORM' ? ' · via form' : ''}</p>
                             <div className="mt-1 flex flex-wrap items-center gap-1.5 md:hidden">
                               <Badge color={rm.color}>{p.roleLabel || rm.short}</Badge>

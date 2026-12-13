@@ -108,6 +108,8 @@ export interface TeamOwnerLogin {
 
 export interface Player {
   id: string
+  /** The player's profile (e.g. CricHeroes), when the organiser links names to it — sent with results */
+  profileUrl?: string | null
   tournamentId: string
   serial: number
   name: string
@@ -208,6 +210,8 @@ export interface Tournament {
 
 export interface PublicPlayer {
   id: string
+  /** The player's profile (e.g. CricHeroes), when the organiser links names to it */
+  profileUrl?: string | null
   serial: number
   name: string
   role: string
@@ -246,6 +250,8 @@ export interface DisplaySettings {
   screen: ScreenParts
   /** The organiser's own names for fields, by key */
   labels: Record<string, string>
+  /** The sheet column (`x:<heading>`) with each player's profile link; their name opens it. Null: plain names. */
+  nameLink: string | null
 }
 
 export type ScreenPart = 'photo' | 'number' | 'badges' | 'basePrice' | 'purses' | 'bids' | 'recentBuys' | 'ticker' | 'timer' | 'viewers' | 'soldOverlay' | 'intro' | 'qr'
@@ -344,6 +350,8 @@ export type OwnerPlayer = Pick<
 > & {
   /** Everything from the organiser's sheet or form except contact details, labelled as on the big screen */
   details?: ScreenDetail[]
+  /** The player's profile (e.g. CricHeroes), when the organiser links names to it */
+  profileUrl?: string | null
 }
 
 /** The price range a team plans to buy a shortlisted player in; either end may be open. */
