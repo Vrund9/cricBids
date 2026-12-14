@@ -162,7 +162,7 @@ export default function ControlRoom() {
             <Rocket className="h-8 w-8" />
           </motion.div>
           <h2 className="mt-6 font-display text-4xl font-extrabold">Ready to go live?</h2>
-          <p className="mx-auto mt-2 max-w-md text-ink-300">{t.playerOrder === 'CHIT' ? 'Chit mode: draw a chit from the bowl and type its number to bring that player up.' : `Players come up ${t.playerOrder === 'SEQUENTIAL' ? 'in list order' : t.playerOrder === 'CATEGORY_RANDOM' ? 'randomly within each category' : 'in a secure random order'}.`} Everyone with the live link sees every bid instantly.</p>
+          <p className="mx-auto mt-2 max-w-md text-ink-300">{t.playerOrder === 'CHIT' ? 'Chit mode: draw a chit from the bowl and type its number to bring that player up.' : `Players come up ${t.playerOrder === 'SEQUENTIAL' ? 'in list order' : t.playerOrder === 'CATEGORY_RANDOM' ? `one category at a time (${t.categoryList.join(' → ')}), randomly within each` : 'in a secure random order'}.`} Everyone with the live link sees every bid instantly.</p>
           <ul className="mx-auto mt-8 max-w-sm space-y-2 text-left">
             {checks.map((c) => (
               <li key={c.label} className="flex items-center gap-3 rounded-xl border border-white/5 bg-white/[0.02] px-4 py-3 text-sm">

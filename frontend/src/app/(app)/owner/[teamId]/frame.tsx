@@ -41,12 +41,12 @@ export function useOwner() {
 const TABS = [
   { href: '', label: 'My team', icon: Shield },
   { href: '/bought', label: 'Bought players', icon: Gavel },
-  { href: '/field', label: 'On the field', icon: StumpsIcon },
-  { href: '/analytics', label: 'Squad balance', icon: BarChart3 },
   { href: '/purse', label: 'Purse tracker', icon: PiggyBank },
+  { href: '/analytics', label: 'Squad balance', icon: BarChart3 },
   { href: '/players', label: 'Players', icon: Users },
   { href: '/shortlist', label: 'Shortlist', icon: Star },
   { href: '/balance', label: 'Balance sheet', icon: Wallet },
+  { href: '/field', label: 'On the field', icon: StumpsIcon },
 ]
 
 /** A team owner's area for one team: the live player, their squad and analysis, every team's buys, the player list and their shortlist. */

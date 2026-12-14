@@ -100,13 +100,10 @@ export class AuctionService {
     // CHIT: the queue is just the pool still to be drawn; the auctioneer picks each player by chit number.
     if (t.playerOrder === 'SEQUENTIAL' || t.playerOrder === 'CHIT') return [...players].sort((a, b) => a.serial - b.serial).map((p) => p.id)
     if (t.playerOrder === 'RANDOM') return shuffle(players).map((p) => p.id)
-    // CATEGORY_RANDOM: marquee categories (highest base price) first, random within each category.
-    const prices = (t.categoryBasePrices || {}) as Record<string, number>
-    const cats = [...new Set(players.map((p) => p.category ?? ''))].sort((a, b) => {
-      if (!a) return 1
-      if (!b) return -1
-      return (prices[b] ?? 0) - (prices[a] ?? 0) || a.localeCompare(b)
-    })
+    // CATEGORY_RANDOM: one category at a time in the organiser's order (their category list, e.g. B → A → C),
+    // random within each; players without a category come last.
+    const rank = (c: string) => (c ? (t.categoryList.indexOf(c) + 1 || t.categoryList.length + 1) : Infinity)
+    const cats = [...new Set(players.map((p) => p.category ?? ''))].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b))
     return cats.flatMap((c) => shuffle(players.filter((p) => (p.category ?? '') === c)).map((p) => p.id))
   }
 

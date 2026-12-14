@@ -138,11 +138,29 @@ export function splitDetails(details: ScreenDetail[]) {
   const isLink = (d: ScreenDetail) => !!asLink(d.value)
   const onCard = (d: ScreenDetail) =>
     !isLink(d) && (d.key === 'battingStyle' || d.key === 'bowlingStyle' || !!asScore(d.value, d.max) || (isExtra(d.key) && (isStyleHeading(d.key.slice(EXTRA_PREFIX.length)) || isStyleValue(d.value))))
+  // A sheet's own "Category" column is shown as the card's category badge, never as a detail.
+  const rest = details.filter((d) => !isCategoryDetail(d))
   return {
-    card: details.filter(onCard),
-    info: details.filter((d) => !onCard(d) && !isLink(d)),
-    links: details.filter(isLink),
+    card: rest.filter(onCard),
+    info: rest.filter((d) => !onCard(d) && !isLink(d)),
+    links: rest.filter(isLink),
+    category: details.find(isCategoryDetail)?.value.trim() || null,
   }
+}
+
+/** A detail that is the player's category: the built-in field, or a sheet column headed "Category", "Player category"… */
+export const isCategoryDetail = (d: { key: string }) => d.key === 'category' || (isExtra(d.key) && /\bcategor(y|ies)\b/i.test(d.key.slice(EXTRA_PREFIX.length)))
+
+/** An organiser-side player's category: theirs, else their answer in a sheet column headed "Category". */
+export function playerCategory(p: Pick<Player, 'category' | 'extra'>) {
+  if (p.category?.trim()) return p.category.trim()
+  const heading = Object.keys(p.extra ?? {}).find((h) => isCategoryDetail({ key: extraKey(h) }))
+  return heading ? String(p.extra?.[heading] ?? '').trim() || null : null
+}
+
+/** The category to show on a player's card: theirs, else the one from a "Category" column in the organiser's sheet. */
+export function categoryOf(p: { category?: string | null; details?: ScreenDetail[] }) {
+  return p.category || (p.details ? splitDetails(p.details).category : null)
 }
 
 /** Extra columns where at least one player has a web link — the choices for linking player names. */

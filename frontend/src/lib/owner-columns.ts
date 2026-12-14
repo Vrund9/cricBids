@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { asScore } from './display'
+import { asScore, categoryOf, isCategoryDetail } from './display'
 import type { OwnerPlayer } from './types'
 
 /**
@@ -27,13 +27,17 @@ export interface OwnerColumn {
 /** Every column available for these players: the standard fields, then each sheet detail in the organiser's order. */
 export function ownerColumns(players: OwnerPlayer[]): OwnerColumn[] {
   const extra = new Map<string, string>()
-  for (const p of players) for (const d of p.details ?? []) if (!extra.has(d.key)) extra.set(d.key, d.label)
+  // A sheet "Category" column is the Category column itself, not a second one.
+  for (const p of players) for (const d of p.details ?? []) if (!extra.has(d.key) && !isCategoryDetail(d)) extra.set(d.key, d.label)
   return [...OWNER_BUILTINS, ...[...extra].map(([key, label]) => ({ key, label }))]
 }
 
 /** One player's value for a column, as text ("" when blank); scores read "4/5". */
 export function columnValue(p: OwnerPlayer, key: string): string {
-  if (key === 'category') return p.category ? `Cat ${p.category}` : ''
+  if (key === 'category') {
+    const c = categoryOf(p)
+    return c ? `Cat ${c}` : ''
+  }
   if (key === 'age') return p.age ? `${p.age} yrs` : ''
   if (key === 'bowlingStyle') return p.bowlingStyle && p.bowlingStyle !== 'Does not bowl' ? p.bowlingStyle : ''
   if (key === 'battingStyle' || key === 'city') return (p[key] ?? '').trim()
