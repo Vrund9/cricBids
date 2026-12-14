@@ -17,7 +17,7 @@ import { downloadTemplate, exportPlayers } from '@/lib/excel'
 import { money, roleMeta } from '@/lib/format'
 import { useLiveAuction } from '@/lib/live'
 import type { DisplaySettings, Player } from '@/lib/types'
-import { BUILTIN_COLUMNS, columnHeading, columnLabel, extraHeadings, extraKey, isExtra, profileUrlOf } from '@/lib/display'
+import { BUILTIN_COLUMNS, columnHeading, columnLabel, extraHeadings, extraKey, isExtra, playerCategory, profileUrlOf } from '@/lib/display'
 import { cn } from '@/lib/cn'
 import { useConfirm } from '@/components/confirm'
 
@@ -113,6 +113,16 @@ export default function PlayersPage() {
   )
   const shown = columns.filter((k) => display.listColumns.includes(k))
 
+  // Every category to filter by: the tournament's list, plus any the players' sheet uses that isn't on it.
+  const categories = useMemo(() => {
+    const out = t.useCategories ? [...t.categoryList] : []
+    for (const p of players ?? []) {
+      const c = playerCategory(p)
+      if (c && !out.some((x) => x.toLowerCase() === c.toLowerCase())) out.push(c)
+    }
+    return out
+  }, [players, t.useCategories, t.categoryList])
+
   const filtered = useMemo(() => {
     if (!players) return []
     const term = q.trim().toLowerCase()
@@ -120,9 +130,11 @@ export default function PlayersPage() {
     return players.filter((p) => {
       if (role && p.role !== role) return false
       if (status === 'PENDING' ? p.approved : status && p.status !== status) return false
-      if (cat && (cat === '-' ? p.category : p.category !== cat)) return false
+      // The player's category, or their sheet's "Category" answer; "a" and "A" are the same category.
+      const pc = playerCategory(p)?.toLowerCase() ?? ''
+      if (cat && (cat === '-' ? pc : pc !== cat.toLowerCase())) return false
       if (!term) return true
-      return [p.name, p.phone, p.email, p.city, p.category, String(p.serial), ...extraCols.map((h) => p.extra?.[h])].some((v) => v?.toLowerCase().includes(term))
+      return [p.name, p.phone, p.email, p.city, playerCategory(p), String(p.serial), ...extraCols.map((h) => p.extra?.[h])].some((v) => v?.toLowerCase().includes(term))
     })
     // `shown` is derived from display settings each render; its contents are what matter.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -263,10 +275,10 @@ export default function PlayersPage() {
               <option value="SOLD">Sold</option>
               <option value="UNSOLD">Unsold</option>
             </Select>
-            {t.useCategories && (
+            {categories.length > 0 && (
               <Select className="h-10 w-auto" value={cat} onChange={(e) => setCat(e.target.value)} aria-label="Filter by category">
                 <option value="">All categories</option>
-                {t.categoryList.map((c) => <option key={c} value={c}>Category {c}</option>)}
+                {categories.map((c) => <option key={c} value={c}>Category {c}</option>)}
                 <option value="-">No category</option>
               </Select>
             )}
@@ -326,7 +338,7 @@ export default function PlayersPage() {
                             <p className="truncate text-[13px] text-ink-300">#{p.serial}{p.city ? ` · ${p.city}` : ''}{p.source === 'FORM' ? ' · via form' : ''}</p>
                             <div className="mt-1 flex flex-wrap items-center gap-1.5 md:hidden">
                               <Badge color={rm.color}>{p.roleLabel || rm.short}</Badge>
-                              {t.useCategories && p.category && <Badge color="#ffb020">{p.category}</Badge>}
+                              {playerCategory(p) && <Badge color="#ffb020">{playerCategory(p)}</Badge>}
                               {status}
                             </div>
                           </div>
@@ -335,7 +347,7 @@ export default function PlayersPage() {
                       {shown.map((k) => {
                         const cell =
                           k === 'role' ? <Badge color={rm.color}>{p.roleLabel || rm.short}</Badge>
-                          : k === 'category' ? (p.category ? <Badge color="#ffb020">{p.category}</Badge> : null)
+                          : k === 'category' ? (playerCategory(p) ? <Badge color="#ffb020">{playerCategory(p)}</Badge> : null)
                           : k === 'status' ? status
                           : k === 'age' ? p.age
                           : isExtra(k) ? p.extra?.[columnHeading(k)]

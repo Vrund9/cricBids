@@ -7,7 +7,7 @@ import { BidTimer, ConnIndicator, LiveDot } from './auction'
 import { roleIcon, detailIcon } from './cricket-icons'
 import { FieldView, NeedCallout, ROLE_LABEL, ROLES, RoleBalance, normRole, squadNeeds, type Role, type RoleNeed } from './squad'
 import { Avatar, Badge, Button, Card, PlayerName } from './ui'
-import { asLink, briefValue } from '@/lib/display'
+import { asLink, categoryOf, isCategoryDetail } from '@/lib/display'
 import { money, moneyShort, roleMeta, tintText } from '@/lib/format'
 import type { ConnState } from '@/lib/live'
 import type { OwnerPlayer, ShortlistRange, Snapshot, Team, Tournament } from '@/lib/types'
@@ -150,7 +150,8 @@ export function OnTheBlock({ snap, skew = 0, tour, needs, slots, maxBid, shortli
     p.bowlingStyle && p.bowlingStyle !== 'Does not bowl' && { key: 'bowlingStyle', label: 'Bowling', value: p.bowlingStyle },
     p.age && { key: 'age', label: 'Age', value: `${p.age} yrs` },
     p.city && { key: 'city', label: 'City', value: p.city },
-  ].filter(Boolean) as { key: string; label: string; value: string }[]).filter((d) => !asLink(d.value)).slice(0, 8)
+  ].filter(Boolean) as { key: string; label: string; value: string }[]).filter((d) => !asLink(d.value) && !isCategoryDetail(d)).slice(0, 8)
+  const category = categoryOf(p)
   const fit = !slots ? { text: 'Your squad is full', tone: 'text-ink-300' } : need?.gap ? { text: `Fills a need · ${need.gap} ${ROLE_LABEL[need.role].toLowerCase()}${need.gap > 1 ? 's' : ''} short`, tone: 'text-lime-glow' } : { text: 'Role already covered', tone: 'text-ink-300' }
   const affordable = !slots ? false : bid <= maxBid
 
@@ -168,7 +169,7 @@ export function OnTheBlock({ snap, skew = 0, tour, needs, slots, maxBid, shortli
         {/* Photo with the player number, as on the big screen */}
         <div className="relative mx-auto w-fit @lg:mx-0">
           <div className="absolute -inset-2 rounded-[1.75rem] opacity-50 blur-2xl" style={{ background: rm.color }} />
-          <Avatar src={p.photoUrl} name={p.name} size={168} rounded="xl" fit="photo" className="relative rounded-[1.5rem] border-2 border-white/10 shadow-2xl" color="#222c41" />
+          <Avatar src={p.photoUrl} name={p.name} size={168} rounded="xl" className="relative rounded-[1.5rem] border-2 border-white/10 shadow-2xl" color="#222c41" />
           <span className="absolute -left-2.5 -top-2.5 rounded-xl border-2 border-ink-950 bg-lime-bright px-2.5 py-1 font-display text-2xl font-black leading-none text-on-accent shadow-xl tabular">
             <span className="mr-0.5 text-base opacity-60">#</span>{p.serial}
           </span>
@@ -177,20 +178,20 @@ export function OnTheBlock({ snap, skew = 0, tour, needs, slots, maxBid, shortli
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <Badge color={rm.color} className="gap-1.5 px-2.5 py-1 text-xs"><RoleIcon className="h-3.5 w-3.5" /> {p.roleLabel || p.role}</Badge>
-            {p.category && <Badge color="#ffb020" className="px-2.5 py-1 text-xs">Category {p.category}</Badge>}
+            {category && <Badge color="#ffb020" className="px-2.5 py-1 text-xs">Category {category}</Badge>}
           </div>
           <h4 className="mt-2 break-words font-display text-3xl font-extrabold leading-tight @2xl:text-4xl"><PlayerName name={p.name} url={p.profileUrl} /></h4>
           <p className={cn('mt-1 text-sm font-semibold', fit.tone)}>{fit.text}</p>
           {facts.length > 0 && (
-            <ul className="mt-4 grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-2">
+            <ul className="mt-4 flex flex-wrap gap-2">
               {facts.map((d) => {
                 const Icon = detailIcon(d.label)
                 return (
-                  <li key={d.key} className="flex min-w-0 items-center gap-2.5 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2">
+                  <li key={d.key} className="flex max-w-full items-center gap-2.5 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2">
                     {Icon && <Icon className="h-4.5 w-4.5 shrink-0 text-lime-glow" />}
                     <span className="min-w-0">
-                      <span className="block truncate text-[11px] font-bold uppercase tracking-wider text-ink-300" title={d.label}>{d.label}</span>
-                      <span className="block truncate text-sm font-semibold text-white" title={d.value}>{briefValue(d.value)}</span>
+                      <span className="block text-[11px] font-bold uppercase tracking-wider text-ink-300">{d.label}</span>
+                      <span className="block break-words text-sm font-semibold text-white">{d.value}</span>
                     </span>
                   </li>
                 )
@@ -334,6 +335,59 @@ export function BoughtPlayers({ squad, color, currency, title = 'Bought players'
         <p className="p-8 text-center text-sm text-ink-300">{mine ? 'You haven’t bought anyone yet — your players appear here the moment the hammer falls.' : 'No players yet — they’ll appear here the moment the hammer falls.'}</p>
       )}
     </Card>
+  )
+}
+
+/**
+ * Every team's buys side by side, one compact column per team (the viewer's first): photo, name, role and
+ * price only, dearest first — a squad board to compare teams at a glance.
+ */
+export function SquadBoard({ teams, players, myId, currency }: { teams: LeagueTeam[]; players: OwnerPlayer[]; myId: string; currency: string }) {
+  const squads = useMemo(
+    () =>
+      [...teams]
+        .sort((a, b) => Number(b.id === myId) - Number(a.id === myId))
+        .map((t) => ({ team: t, squad: players.filter((p) => p.status === 'SOLD' && p.soldTeamId === t.id).sort((a, b) => (b.soldPrice ?? 0) - (a.soldPrice ?? 0)) })),
+    [teams, players, myId],
+  )
+  return (
+    <div className="grid items-start gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      {squads.map(({ team, squad }) => {
+        const mine = team.id === myId
+        const spent = squad.reduce((a, p) => a + (p.soldPrice ?? 0), 0)
+        return (
+          <Card key={team.id} className={cn('overflow-hidden', mine && 'ring-2 ring-lime-glow/50')}>
+            <div className="flex items-center gap-2.5 border-b border-white/5 px-4 py-3" style={{ background: mine ? 'color-mix(in srgb, var(--color-lime-glow) 8%, transparent)' : `${team.color}1f`, boxShadow: `inset 3px 0 0 ${team.color}` }}>
+              <Avatar src={team.logoUrl} name={team.shortName} size={30} rounded="xl" color={team.color} />
+              <div className="min-w-0 flex-1">
+                <p className="flex items-center gap-1.5 truncate font-bold">
+                  <span className="truncate">{team.name}</span>
+                  {mine && <span className="shrink-0 rounded-full bg-lime-glow/15 px-1.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-lime-glow">You</span>}
+                </p>
+                <p className="text-xs font-semibold text-ink-300 tabular">{squad.length} players · spent {moneyShort(spent, currency)} · {moneyShort(team.purse, currency)} left</p>
+              </div>
+            </div>
+            {squad.length ? (
+              <ul className="divide-y divide-white/5">
+                {squad.map((p) => {
+                  const rm = roleMeta(normRole(p.role))
+                  return (
+                    <li key={p.id} className="flex items-center gap-2.5 px-4 py-2">
+                      <Avatar src={p.photoUrl} name={p.name} size={28} />
+                      <PlayerName name={p.name} url={p.profileUrl} className="min-w-0 flex-1 truncate text-sm font-semibold" />
+                      <span className="w-10 shrink-0 text-center text-[11px] font-black tracking-wider" style={{ color: tintText(rm.color) }}>{rm.short}</span>
+                      <span className="w-14 shrink-0 text-right font-display text-sm font-black text-gold tabular">{p.soldPrice ? moneyShort(p.soldPrice, currency) : 'Free'}</span>
+                    </li>
+                  )
+                })}
+              </ul>
+            ) : (
+              <p className="px-4 py-6 text-center text-sm text-ink-300">No buys yet</p>
+            )}
+          </Card>
+        )
+      })}
+    </div>
   )
 }
 

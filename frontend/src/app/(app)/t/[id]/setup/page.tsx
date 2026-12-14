@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react'
 import Image from 'next/image'
 import { useRouter } from 'next/navigation'
 import { AnimatePresence, motion } from 'motion/react'
-import { AlertTriangle, ArrowLeft, ArrowRight, Check, Layers, ListOrdered, Lock, Minus, Plus, Shuffle, Sparkles, Timer } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, ArrowRight, Check, ChevronDown, ChevronUp, Layers, ListOrdered, Lock, Minus, Plus, Shuffle, Sparkles, Timer } from 'lucide-react'
 import { toast } from 'sonner'
 import { useTournament } from '@/components/tournament-context'
 import { Button, Card, Input, PageLoader, Switch } from '@/components/ui'
@@ -35,6 +35,8 @@ interface Answers {
   incrementMode: 'flat' | 'tiered' | 'custom'
   bidIncrements: IncrementTier[]
   playerOrder: PlayerOrder
+  /** Category-wise auctions: the order categories come up in (players are random inside each) */
+  categoryOrder: string[]
   bidTimerSec: number
   remoteBidding: boolean
   /** A real currency (e.g. INR) or 'PTS' for a points auction */
@@ -143,6 +145,7 @@ function SetupWizard() {
         bidIncrements: incs,
         // Chit mode is chosen when the auction is created, so keep it even before setup is saved.
         playerOrder: useSaved || t.playerOrder === 'CHIT' ? t.playerOrder : s.categories.length > 1 ? 'CATEGORY_RANDOM' : 'RANDOM',
+        categoryOrder: s.categories.map((c) => c.name),
         bidTimerSec: t.bidTimerSec,
         remoteBidding: t.remoteBidding,
         currency: t.currency,
@@ -197,6 +200,8 @@ function SetupWizard() {
         maxSquad: a.maxSquad,
         bidIncrements: a.bidIncrements,
         playerOrder: a.playerOrder,
+        // The category list's order is the order categories come up in.
+        ...(t.useCategories && a.categoryOrder.join('|') !== t.categoryList.join('|') && { categoryList: a.categoryOrder }),
         bidTimerSec: a.bidTimerSec,
         remoteBidding: a.remoteBidding,
         currency: a.currency,
@@ -373,7 +378,12 @@ function SetupWizard() {
                   <div className="mt-4 grid gap-3">
                     <OptionCard icon={<Shuffle className="h-5 w-5" />} active={a.playerOrder === 'RANDOM'} onClick={() => set({ playerOrder: 'RANDOM' })} title="Without categories" text="Completely random — anyone can come up next." />
                     {t.useCategories ? (
-                      <OptionCard icon={<Layers className="h-5 w-5" />} active={a.playerOrder === 'CATEGORY_RANDOM'} onClick={() => set({ playerOrder: 'CATEGORY_RANDOM' })} title="With categories" text={`${sug.categories.map((c) => c.name).join(' → ')} — highest base price first, random inside each.`} />
+                      <>
+                        <OptionCard icon={<Layers className="h-5 w-5" />} active={a.playerOrder === 'CATEGORY_RANDOM'} onClick={() => set({ playerOrder: 'CATEGORY_RANDOM' })} title="With categories" text={`${a.categoryOrder.join(' → ')} — one category at a time, in your order; random inside each.`} />
+                        {a.playerOrder === 'CATEGORY_RANDOM' && a.categoryOrder.length > 1 && (
+                          <CategoryOrder order={a.categoryOrder} counts={sug.categories} onChange={(categoryOrder) => set({ categoryOrder })} />
+                        )}
+                      </>
                     ) : (
                       <p className="flex items-start gap-3 rounded-2xl border border-dashed border-white/10 p-4 text-sm text-ink-400"><Layers className="mt-0.5 h-5 w-5 shrink-0" /> With categories — turn on categories on the Players tab to draw A, B, C… one group at a time.</p>
                     )}
@@ -405,7 +415,7 @@ function SetupWizard() {
                     ['Base price', money(a.basePrice, cur) + (Object.keys(a.categoryBasePrices).length ? ` (+${Object.keys(a.categoryBasePrices).length} categories)` : '')],
                     ['Squad size', `${a.minSquad} – ${a.maxSquad}`],
                     ['Bid steps', a.bidIncrements.map((x) => `+${moneyShort(x.step, cur)}`).join(' / ')],
-                    ['Order', a.playerOrder === 'RANDOM' ? 'Random' : a.playerOrder === 'CATEGORY_RANDOM' ? 'Random by category' : a.playerOrder === 'CHIT' ? 'Chit mode' : 'List order'],
+                    ['Order', a.playerOrder === 'RANDOM' ? 'Random' : a.playerOrder === 'CATEGORY_RANDOM' ? `By category: ${a.categoryOrder.join(' → ')}` : a.playerOrder === 'CHIT' ? 'Chit mode' : 'List order'],
                     ['Countdown', a.bidTimerSec ? `${a.bidTimerSec}s` : 'Off'],
                     ['Remote bidding', a.remoteBidding ? 'On' : 'Off'],
                   ].map(([k, v]) => (
@@ -554,5 +564,31 @@ function OptionCard({ active, onClick, title, text, icon }: { active: boolean; o
       </span>
       <span className={cn('grid h-5 w-5 shrink-0 place-items-center rounded-full border', active ? 'border-lime-glow bg-lime-bright text-on-accent' : 'border-white/20')}>{active && <Check className="h-3 w-3" />}</span>
     </button>
+  )
+}
+
+/** The order categories come up in: first to last, moved with the arrows. Players inside each are drawn at random. */
+function CategoryOrder({ order, counts, onChange }: { order: string[]; counts: { name: string; count: number }[]; onChange: (order: string[]) => void }) {
+  const move = (i: number, d: -1 | 1) => {
+    const next = [...order]
+    ;[next[i], next[i + d]] = [next[i + d], next[i]]
+    onChange(next)
+  }
+  return (
+    <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-4">
+      <p className="text-sm font-semibold">Category order</p>
+      <p className="mt-0.5 text-xs text-ink-400">Who comes up first. Players inside each category come up in a random order.</p>
+      <ol className="mt-3 space-y-2">
+        {order.map((c, i) => (
+          <li key={c} className="flex items-center gap-3 rounded-xl border border-white/10 bg-ink-900/60 px-3 py-2">
+            <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-lime-glow/15 text-sm font-black text-lime-glow">{i + 1}</span>
+            <span className="min-w-0 flex-1 font-semibold">Category {c}</span>
+            <span className="text-xs text-ink-400">{counts.find((x) => x.name === c)?.count ?? 0} players</span>
+            <button type="button" disabled={i === 0} onClick={() => move(i, -1)} aria-label={`Move category ${c} up`} className="rounded-lg p-1.5 text-ink-300 hover:bg-white/5 hover:text-white disabled:opacity-30"><ChevronUp className="h-4 w-4" /></button>
+            <button type="button" disabled={i === order.length - 1} onClick={() => move(i, 1)} aria-label={`Move category ${c} down`} className="rounded-lg p-1.5 text-ink-300 hover:bg-white/5 hover:text-white disabled:opacity-30"><ChevronDown className="h-4 w-4" /></button>
+          </li>
+        ))}
+      </ol>
+    </div>
   )
 }

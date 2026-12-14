@@ -7,7 +7,7 @@ import { AnimatedNumber, Avatar, Badge, Card } from './ui'
 import { money, moneyShort, roleMeta, tintText } from '@/lib/format'
 import { useCountdown, type ConnState } from '@/lib/live'
 import type { AuctionEvent, PublicPlayer, ScreenDetail, ScreenParts, Snapshot, SnapshotTeam } from '@/lib/types'
-import { asLink, asScore, briefValue, splitDetails } from '@/lib/display'
+import { asLink, asScore, briefValue, isCategoryDetail, splitDetails } from '@/lib/display'
 import { detailIcon, roleIcon } from './cricket-icons'
 import { QRCodeSVG } from 'qrcode.react'
 import { cn } from '@/lib/cn'
@@ -57,7 +57,10 @@ export function PlayerSpotlight({ player, basePrice, currency, size = 'lg', big,
     player.city && { key: 'city', label: 'City', value: player.city },
   ].filter(Boolean) as ScreenDetail[])
   // Screens with a Player info panel (big screen, projector, control room) keep only the essentials here.
-  const details = infoOutside ? splitDetails(all).card : all
+  // The category is never a detail: it has its own badge in the corner.
+  const split = splitDetails(all)
+  const details = infoOutside ? split.card : all.filter((d) => !isCategoryDetail(d))
+  const category = player.category || split.category
   const numberBadge = (inline: boolean) => (
     // Player number, big enough to read from the back of the hall: it's how auctioneers call players.
     <span
@@ -76,24 +79,24 @@ export function PlayerSpotlight({ player, basePrice, currency, size = 'lg', big,
     <motion.div key={player.id} initial={{ opacity: 0, y: 24, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ type: 'spring', stiffness: 160, damping: 20 }} className={cn('relative flex gap-6', fillPhoto && 'min-h-0 flex-1', size === 'xl' ? 'flex-col items-center text-center @xl:flex-row @xl:items-center @xl:text-left' : 'flex-col items-center text-center sm:flex-row sm:items-end sm:text-left')}>
       {/* Category, labelled, fixed in the card's top-right corner so the hall can read it at a glance. The xl card
           uses a one-line badge and keeps the text clear of it (pt below), so it never squeezes the name. */}
-      {show.badges && player.category && (size === 'xl' ? (
+      {show.badges && category && (size === 'xl' ? (
         <span className="absolute right-0 top-0 z-10 inline-flex items-baseline gap-2 rounded-2xl border border-gold/40 bg-gold/10 px-4 py-2 text-gold shadow-lg backdrop-blur">
           <span className="text-sm font-bold uppercase tracking-[0.18em] text-gold/80">Category</span>
-          <span className="font-display text-4xl font-black leading-none">{player.category}</span>
+          <span className="font-display text-4xl font-black leading-none">{category}</span>
         </span>
       ) : (
         <div className="absolute right-0 top-0 z-10 flex flex-col items-center rounded-2xl border border-gold/40 bg-gold/10 px-2.5 py-1.5 leading-none text-gold">
           <span className="text-[9px] font-bold uppercase tracking-[0.18em] text-gold/80">Category</span>
-          <span className="mt-1 font-display text-2xl font-black">{player.category}</span>
+          <span className="mt-1 font-display text-2xl font-black">{category}</span>
         </div>
       ))}
-      {show.photo && <div className={cn('group relative shrink-0', fillPhoto && cn('aspect-[4/5] w-[min(280px,80%)] @xl:h-full @xl:min-h-[260px] @xl:w-auto @xl:max-w-[44%]', big ? '@xl:max-h-[640px]' : '@xl:max-h-[560px]'))}>
+      {show.photo && <div className={cn('group relative shrink-0', fillPhoto && cn('aspect-square w-[min(280px,80%)] @xl:h-full @xl:min-h-[260px] @xl:w-auto @xl:max-w-[44%]', big ? '@xl:max-h-[min(42cqw,640px)]' : '@xl:max-h-[min(42cqw,560px)]'))}>
         <div className="absolute -inset-3 rounded-[2rem] opacity-60 blur-2xl" style={{ background: rm.color }} />
         {fillPhoto ? (
-          // A 4:5 frame as tall as the card, the photo cropped to fill it. Absolutely placed, so it never props the card open.
+          // A square frame as tall as the card, the photo cropped to fill it. Absolutely placed, so it never props the card open.
           <Avatar src={player.photoUrl} name={player.name} size={360} rounded="xl" eager className="absolute inset-0 !h-full !w-full !min-w-0 !max-w-none rounded-[1.75rem] border-2 border-white/10 shadow-2xl" color="#222c41" />
         ) : (
-          <Avatar src={player.photoUrl} name={player.name} size={px} rounded="xl" fit="photo" eager className="relative rounded-[1.75rem] border-2 border-white/10 shadow-2xl" color="#222c41" />
+          <Avatar src={player.photoUrl} name={player.name} size={px} rounded="xl" eager className="relative rounded-[1.75rem] border-2 border-white/10 shadow-2xl" color="#222c41" />
         )}
         {onToggleBig && (
           <button
@@ -107,7 +110,7 @@ export function PlayerSpotlight({ player, basePrice, currency, size = 'lg', big,
         )}
         {show.number && numberBadge(false)}
       </div>}
-      <div className={cn('min-w-0 pb-2', size === 'xl' ? cn('w-full @xl:flex-1', show.badges && player.category && 'pt-16') : show.badges && player.category && 'sm:pr-16')}>
+      <div className={cn('min-w-0 pb-2', size === 'xl' ? cn('w-full @xl:flex-1', show.badges && category && 'pt-16') : show.badges && category && 'sm:pr-16')}>
         {/* With the photo off, the number sits above the name instead of on the photo. */}
         {show.number && !show.photo && <div className={cn('mb-3 flex', size === 'xl' ? 'justify-center lg:justify-start' : 'justify-center sm:justify-start')}>{numberBadge(true)}</div>}
         {show.badges && (
@@ -143,17 +146,18 @@ export function PlayerInfo({ player, size = 'md', className, tiles }: { player: 
   const xl = size === 'xl'
   if (tiles) {
     return (
-      <Card className={cn(xl ? 'p-6' : 'p-5', className)}>
-        <h3 className="mb-4 section-label">Player info</h3>
-        <motion.ul key={player.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className={cn('grid gap-3', xl ? 'grid-cols-[repeat(auto-fill,minmax(250px,1fr))]' : 'grid-cols-[repeat(auto-fill,minmax(220px,1fr))]')}>
+      <Card className={cn(xl ? 'px-5 py-4' : 'p-5', className)}>
+        <h3 className={cn('section-label', xl ? 'mb-3' : 'mb-4')}>Player info</h3>
+        <motion.ul key={player.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="flex flex-wrap gap-3">
           {info.map((d) => {
             const Icon = detailIcon(d.label)
             return (
-              <li key={d.key} className={cn('flex min-w-0 items-center gap-3 rounded-xl border border-white/10 bg-white/[0.04]', xl ? 'px-4 py-3' : 'px-3.5 py-2.5')}>
-                {Icon && <span className={cn('grid shrink-0 place-items-center rounded-lg bg-lime-glow/10 text-lime-glow', xl ? 'h-12 w-12' : 'h-10 w-10')}><Icon className={xl ? 'h-6 w-6' : 'h-5 w-5'} /></span>}
+              // Each tile is as wide as its text, so the whole answer shows; a very long one wraps.
+              <li key={d.key} className="flex max-w-full items-center gap-3 rounded-xl border border-white/10 bg-white/[0.04] px-3.5 py-2.5">
+                {Icon && <span className={cn('grid shrink-0 place-items-center rounded-lg bg-lime-glow/10 text-lime-glow', xl ? 'h-11 w-11' : 'h-10 w-10')}><Icon className={xl ? 'h-6 w-6' : 'h-5 w-5'} /></span>}
                 <span className="min-w-0">
-                  <span className={cn('line-clamp-2 font-semibold uppercase leading-tight tracking-wider text-ink-200', xl ? 'text-base' : 'text-sm')} title={d.label}>{d.label}</span>
-                  <span className={cn('mt-0.5 block truncate font-bold text-white', xl ? 'text-2xl' : 'text-base')} title={d.value}>{briefValue(d.value)}</span>
+                  <span className={cn('block font-semibold uppercase leading-tight tracking-wider text-ink-200', xl ? 'text-[15px]' : 'text-sm')}>{d.label}</span>
+                  <span className={cn('mt-0.5 block break-words font-bold text-white', xl ? 'text-2xl' : 'text-base')}>{d.value}</span>
                 </span>
               </li>
             )
@@ -188,9 +192,10 @@ export function PlayerLinks({ player, qr, size = 'md', className }: { player: Pu
   const xl = size === 'xl'
   return (
     // QR codes: a compact square box sized to the code, not a full-width panel.
-    <Card className={cn(qr ? 'w-fit p-4' : 'p-5', className)}>
-      <h3 className="mb-3 section-label">{qr ? 'Scan' : 'Links'}</h3>
-      <motion.ul key={player.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className={qr ? 'flex flex-wrap gap-4' : 'divide-y divide-white/5'}>
+    // On the projector, plain links sit in one slim row (heading beside them) to leave the height to the player card.
+    <Card className={cn(qr ? 'w-fit p-4' : xl ? 'flex items-center gap-6 px-5 py-3.5' : 'p-5', className)}>
+      <h3 className={cn('section-label', !(xl && !qr) && 'mb-3')}>{qr ? 'Scan' : 'Links'}</h3>
+      <motion.ul key={player.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className={qr ? 'flex flex-wrap gap-4' : cn('divide-y divide-white/5', xl && 'min-w-0 flex-1')}>
         {links.map((d) => {
           const url = asLink(d.value)!
           return qr ? (
@@ -201,9 +206,9 @@ export function PlayerLinks({ player, qr, size = 'md', className }: { player: Pu
               <span className={cn('mt-2 truncate font-semibold text-ink-100', xl ? 'max-w-[9rem] text-sm' : 'max-w-[7rem] text-xs')} title={d.label}>{d.label}</span>
             </li>
           ) : (
-            <li key={d.key} className={cn('flex items-center justify-between gap-4', xl ? 'py-3' : 'py-2', 'first:pt-0 last:pb-0')}>
-              <span className={cn('min-w-0 shrink truncate text-ink-400', xl ? 'text-base' : 'text-sm')} title={d.label}>{d.label}</span>
-              <a href={url} target="_blank" rel="noopener noreferrer" className={cn('min-w-0 max-w-[65%] truncate text-right font-semibold text-lime-glow hover:underline', xl ? 'text-lg' : 'text-sm')} title={url}>
+            <li key={d.key} className={cn('flex items-center justify-between gap-4', xl ? 'py-1.5' : 'py-2', 'first:pt-0 last:pb-0')}>
+              <span className={cn('min-w-0 shrink truncate', xl ? 'text-lg font-semibold text-ink-200' : 'text-sm text-ink-400')} title={d.label}>{d.label}</span>
+              <a href={url} target="_blank" rel="noopener noreferrer" className={cn('min-w-0 max-w-[65%] truncate text-right font-semibold text-lime-glow hover:underline', xl ? 'text-xl' : 'text-sm')} title={url}>
                 {url.replace(/^https?:\/\/(www\.)?/, '')}
               </a>
             </li>
@@ -335,7 +340,7 @@ export function BidDisplay({ snap, skew, size = 'lg', timer = true, showBase, fi
               {c.bids[0]?.source === 'REMOTE' && <Smartphone className="h-4 w-4 text-ink-300" aria-label="Bid from phone" />}
             </motion.div>
           ) : (
-            <motion.p key="none" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-ink-400">
+            <motion.p key="none" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className={size === 'xl' ? 'text-2xl font-semibold text-ink-300' : 'text-ink-400'}>
               {status === 'LIVE' ? 'Waiting for the first bid…' : status === 'UNSOLD' ? 'Went unsold' : ''}
             </motion.p>
           )}
@@ -343,8 +348,8 @@ export function BidDisplay({ snap, skew, size = 'lg', timer = true, showBase, fi
       </div>
       {showBase && (
         <div className={cn('relative mt-4 flex items-center justify-between gap-3 border-t border-white/10 pt-3')}>
-          <span className={cn('font-bold uppercase tracking-[0.18em] text-gold/85', size === 'xl' ? 'text-sm' : 'text-xs')}>Base price</span>
-          <span className={cn('font-display font-black leading-none text-gold tabular', size === 'xl' ? 'text-3xl' : 'text-2xl')}>{money(c.basePrice, cur)}</span>
+          <span className={cn('font-bold uppercase tracking-[0.18em] text-gold/85', size === 'xl' ? 'text-lg' : 'text-xs')}>Base price</span>
+          <span className={cn('font-display font-black leading-none text-gold tabular', size === 'xl' ? 'text-4xl' : 'text-2xl')}>{money(c.basePrice, cur)}</span>
         </div>
       )}
     </div>
@@ -439,23 +444,24 @@ export function PurseBoard({ snap, highlightId, className, teamHref, size = 'md'
             title={`${t.name}: ${money(t.purse, cur)} left · ${t.squadSize}/${snap.tournament.maxSquad} players · max bid ${money(t.maxBid, cur)}${href ? ' — open squad in a new tab' : ''}`}
           >
             {xl ? (
-              <div className="px-4 py-3">
+              // A container, so a narrow card (normal view) drops the word "players" and keeps the max bid whole.
+              <div className="@container px-4 py-3">
                 <div className="pointer-events-none absolute inset-y-0 left-0 w-1" style={{ background: t.color }} />
                 <div className="flex items-center gap-3">
                   <Avatar src={t.logoUrl} name={t.shortName} size={40} rounded="xl" color={t.color} />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-lg font-bold leading-tight">{t.name}</p>
-                    <p className="text-sm font-semibold text-ink-300 tabular">{t.squadSize}/{snap.tournament.maxSquad} players{done ? ' · full' : ''}</p>
+                    <p className="truncate text-[15px] font-semibold text-ink-300 tabular">
+                      {t.squadSize}/{snap.tournament.maxSquad}<span className="hidden @[16rem]:inline"> players</span>
+                      {done ? ' · full' : <> · max <b className="text-white">{moneyShort(t.maxBid, cur)}</b></>}
+                    </p>
                   </div>
                   {leading && <span className="rounded-full px-2 py-0.5 text-[11px] font-black uppercase tracking-wider" style={{ background: `${t.color}33`, color: tintText(t.color) }}>Leading</span>}
                 </div>
-                <div className="mt-2.5 flex items-end justify-between gap-2">
-                  <p className="font-display text-3xl font-black leading-none text-lime-glow tabular">
-                    <AnimatedNumber value={t.purse} format={(n) => moneyShort(n, cur)} />
-                    <span className="ml-1.5 text-sm font-bold uppercase tracking-wider text-ink-300">left</span>
-                  </p>
-                  {!done && <p className="text-right text-sm text-ink-300">Max bid <b className="font-display text-lg text-white tabular">{moneyShort(t.maxBid, cur)}</b></p>}
-                </div>
+                <p className="mt-2.5 font-display text-[2rem] font-black leading-none text-lime-glow tabular">
+                  <AnimatedNumber value={t.purse} format={(n) => moneyShort(n, cur)} />
+                  <span className="ml-1.5 text-base font-bold uppercase tracking-wider text-ink-300">left</span>
+                </p>
                 <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/10">
                   <div className="h-full rounded-full transition-[width] duration-500" style={{ width: `${pct}%`, background: t.color }} />
                 </div>
