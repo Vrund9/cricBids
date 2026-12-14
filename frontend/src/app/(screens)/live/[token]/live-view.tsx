@@ -161,7 +161,7 @@ export function LiveView({ token, initial, projector: startProjector = false }: 
   const fit = projector && tab !== 'squads' && t.status !== 'COMPLETED'
   const { ref: stageRef, zoom } = useStageZoom(projector, fit, `${t.status}|${snap.current?.player.id ?? ''}|${tab}`)
   const playerCard = snap.current && (
-    <Card className={cn('@container relative overflow-hidden', desk && 'flex flex-1 flex-col', projector ? 'p-7' : 'p-5 sm:p-8')}>
+    <Card className={cn('@container relative overflow-hidden', desk && 'flex flex-1 flex-col', projector ? 'min-h-[430px] p-7' : 'p-5 sm:p-8')}>
       <RoleAura role={snap.current.player.role} />
       <AnimatePresence mode="wait">
         <PlayerSpotlight key={snap.current.player.id} player={snap.current.player} basePrice={snap.current.basePrice} currency={t.currency} size={desk ? 'xl' : 'md'} big={desk && bigPhoto} onToggleBig={desk && parts.photo ? toggleBigPhoto : undefined} parts={parts} infoOutside={desk} priceOutside fillPhoto={desk} />
@@ -169,15 +169,19 @@ export function LiveView({ token, initial, projector: startProjector = false }: 
     </Card>
   )
   const bidsCard = parts.bids && (
-    <Card className="p-5">
+    <Card className={cn('p-5', projector && 'shrink-0')}>
       <h3 className="mb-3 section-label">Bidding</h3>
-      <BidHistory snap={snap} limit={6} size={projector ? 'xl' : 'md'} />
+      <BidHistory snap={snap} limit={projector ? 4 : 6} size={projector ? 'xl' : 'md'} />
     </Card>
   )
+  // On the projector it takes whatever height is left and hides the oldest buys that don't fit.
   const recentCard = parts.recentBuys && (
-    <Card className="p-5">
+    <Card className={cn('p-5', projector && 'min-h-0 flex-1 overflow-hidden')}>
       <h3 className="mb-3 section-label">Recent buys</h3>
-      <RecentSales snap={snap} size={projector ? 'xl' : 'md'} />
+      {/* Projector: the row that doesn't fit fades out instead of being cut in half. */}
+      <div className={cn(projector && 'h-full [mask-image:linear-gradient(to_bottom,black_calc(100%-5rem),transparent_calc(100%-2.5rem))]')}>
+        <RecentSales snap={snap} size={projector ? 'xl' : 'md'} />
+      </div>
     </Card>
   )
   const sideCards = (parts.bids || parts.recentBuys) && <>{bidsCard}{recentCard}</>
@@ -195,7 +199,7 @@ export function LiveView({ token, initial, projector: startProjector = false }: 
           {t.logoUrl ? <Avatar src={t.logoUrl} name={t.name} size={projector ? 68 : 48} rounded="xl" className="shadow-lg ring-1 ring-white/10" /> : <LogoMark className={projector ? 'h-14 w-14' : 'h-10 w-10'} />}
           <div className="min-w-0 flex-1">
             <h1 className={cn('truncate font-display font-black leading-tight', projector ? 'text-4xl' : 'text-xl sm:text-3xl')}>{t.name}</h1>
-            <p className={cn('hidden truncate text-ink-300 sm:block', projector ? 'mt-0.5 text-base' : 'text-sm')}>
+            <p className={cn('hidden truncate text-ink-300 sm:block', projector ? 'mt-0.5 text-lg font-semibold' : 'text-sm')}>
               {snap.counts.sold} sold · {snap.counts.unsold} unsold · {snap.counts.available + snap.counts.live} to go{snap.round > 1 ? ` · Round ${snap.round}` : ''}
             </p>
           </div>
@@ -230,7 +234,7 @@ export function LiveView({ token, initial, projector: startProjector = false }: 
       </header>
       <div className="sm:hidden">{conn !== 'live' && <div className="flex justify-center py-2"><ConnIndicator conn={conn} viewers={viewers} /></div>}</div>
 
-      <main className={cn('relative z-10', projector ? 'w-full flex-1 px-6 py-5' : 'mx-auto max-w-[1600px] px-4 py-6 sm:px-6 lg:py-6')}>
+      <main className={cn('relative z-10', projector ? 'flex min-h-0 w-full flex-1 flex-col px-6 py-5' : 'mx-auto max-w-[1600px] px-4 py-6 sm:px-6 lg:py-6')}>
         {tab === 'squads' ? (
           <Squads token={token} snap={snap} />
         ) : !running && t.status !== 'COMPLETED' ? (
@@ -252,14 +256,16 @@ export function LiveView({ token, initial, projector: startProjector = false }: 
               the player info under it; right, the bid, then bidding and recent buys. The player card stretches to
               the bottom of the right column, so there's never a blank gap, and its photo grows to fill it.
             */
-            <div className={projector ? 'space-y-5' : 'space-y-6'}>
+            // Projector: the columns get exactly the height left on screen. The right column clips its extra recent
+            // buys instead of growing, so the stage never has to shrink — and every font stays projector-sized.
+            <div className={projector ? 'flex min-h-0 flex-1 flex-col gap-5' : 'space-y-6'}>
               {t.status === 'PAUSED' && <PausedBanner />}
-              <div className={cn('grid grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] items-stretch', projector ? 'gap-5' : 'gap-6')}>
-                <div className={cn('flex min-w-0 flex-col', projector ? 'gap-5' : 'gap-6')}>
+              <div className={cn('grid grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] items-stretch', projector ? 'min-h-0 flex-1 grid-rows-[minmax(0,1fr)] gap-5' : 'gap-6')}>
+                <div className={cn('flex min-h-0 min-w-0 flex-col', projector ? 'gap-5' : 'gap-6')}>
                   {playerCard}
                   {hasInfo && <div><InfoRow player={snap.current.player} qr={parts.qr} links={extra!.links.length > 0} info={extra!.info.length > 0} projector={projector} /></div>}
                 </div>
-                <div className={cn('flex min-w-0 flex-col', projector ? 'gap-5' : 'gap-6')}>
+                <div className={cn('flex min-w-0 flex-col', projector ? 'min-h-0 gap-5 overflow-hidden' : 'gap-6')}>
                   <BidDisplay snap={snap} skew={skew} size="xl" timer={parts.timer} showBase={parts.basePrice} />
                   {sideCards}
                 </div>

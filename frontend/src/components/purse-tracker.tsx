@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react'
 import { motion } from 'motion/react'
-import { Crown, PiggyBank, TrendingUp, Wallet } from 'lucide-react'
+import { Crown } from 'lucide-react'
 import { Avatar, Card } from './ui'
 import { money, moneyShort } from '@/lib/format'
 import type { OwnerPlayer, Snapshot } from '@/lib/types'
@@ -17,8 +17,8 @@ type Sort = 'left' | 'spent' | 'name'
 const roomy = (pct: number) => pct >= 16
 
 /**
- * Where every team's money has gone: purse spent and left for the whole league, one bar per team,
- * then a card per team with what they can still do. Live purses come from the auction snapshot.
+ * Where every team's money has gone: a card per team with what they can still do (yours first), then
+ * purse used and left side by side, one bar per team. Live purses come from the auction snapshot.
  */
 export function PurseTracker({ tour, teamId, teams, players, snap }: { tour: SquadTournament; teamId: string; teams: PurseTeam[]; players: OwnerPlayer[]; snap: Snapshot | null }) {
   const [sort, setSort] = useState<Sort>('left')
@@ -38,32 +38,17 @@ export function PurseTracker({ tour, teamId, teams, players, snap }: { tour: Squ
   rows.forEach((r) => (r.spent = Math.max(0, full - r.left)))
 
   const sorted = [...rows].sort((a, b) => (sort === 'left' ? b.left - a.left : sort === 'spent' ? b.spent - a.spent : a.name.localeCompare(b.name)))
-  const me = rows.find((r) => r.id === teamId)
-  const total = full * rows.length
-  const spent = rows.reduce((a, r) => a + r.spent, 0)
-  const left = total - spent
-  const avgLeft = rows.length ? left / rows.length : 0
   const richest = [...rows].sort((a, b) => b.left - a.left)[0]
   const spender = [...rows].sort((a, b) => b.spent - a.spent)[0]
-  const myRank = [...rows].sort((a, b) => b.left - a.left).findIndex((r) => r.id === teamId) + 1
 
   return (
     <div className="space-y-6">
-      <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Tile icon={Wallet} label="Purse per team" value={moneyShort(full, cur)} sub={`${moneyShort(total, cur)} across ${rows.length} teams`} />
-        <Tile icon={TrendingUp} label="Spent in the league" value={moneyShort(spent, cur)} tone="text-gold" sub={total ? `${Math.round((spent / total) * 100)}% of all purses` : undefined} />
-        <Tile icon={PiggyBank} label="Left in the league" value={moneyShort(left, cur)} tone="text-lime-glow" sub={`about ${moneyShort(Math.round(avgLeft), cur)} per team`} />
-        {me && (
-          <Tile
-            icon={Crown}
-            label="Your purse left"
-            value={moneyShort(me.left, cur)}
-            tone="text-lime-glow"
-            highlight
-            sub={`#${myRank} of ${rows.length} · ${me.left >= avgLeft ? `${moneyShort(Math.round(me.left - avgLeft), cur)} above` : `${moneyShort(Math.round(avgLeft - me.left), cur)} below`} average`}
-          />
-        )}
-      </dl>
+      {/* Every team's purse first (yours leading), then the side-by-side chart. */}
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        {[...sorted].sort((a, b) => Number(b.id === teamId) - Number(a.id === teamId)).map((r) => (
+          <TeamPurse key={r.id} r={r} full={full} maxSquad={tour.maxSquad} currency={cur} mine={r.id === teamId} />
+        ))}
+      </div>
 
       <Card className="p-5 sm:p-6">
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
@@ -135,27 +120,10 @@ export function PurseTracker({ tour, teamId, teams, players, snap }: { tour: Squ
           <span className="inline-flex items-center gap-1.5"><span className="h-3 w-6 rounded-sm border border-dashed border-lime-glow/50 bg-lime-glow/[0.12]" /> <b className="text-ink-100">Left</b> — still in the purse to spend</span>
         </div>
       </Card>
-
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        {[...sorted].sort((a, b) => Number(b.id === teamId) - Number(a.id === teamId)).map((r) => (
-          <TeamPurse key={r.id} r={r} full={full} maxSquad={tour.maxSquad} currency={cur} mine={r.id === teamId} />
-        ))}
-      </div>
     </div>
   )
 }
 
-function Tile({ icon: Icon, label, value, sub, tone, highlight }: { icon: React.ComponentType<{ className?: string }>; label: string; value: string; sub?: string; tone?: string; highlight?: boolean }) {
-  return (
-    <Card className={cn('p-4', highlight && 'ring-2 ring-lime-glow/40')}>
-      <dt className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-ink-300"><Icon className="h-3.5 w-3.5" /> {label}</dt>
-      <dd className={cn('mt-1 font-display text-3xl font-black tabular', tone)}>{value}</dd>
-      {sub && <dd className="mt-0.5 text-xs text-ink-300">{sub}</dd>}
-    </Card>
-  )
-}
-
-/** One team's purse: a ring of how much is used, and what the money left can still buy. */
 function TeamPurse({ r, full, maxSquad, currency, mine }: { r: Row; full: number; maxSquad: number; currency: string; mine: boolean }) {
   const pct = full ? Math.min(100, (r.spent / full) * 100) : 0
   const slots = Math.max(0, maxSquad - r.squadSize)
