@@ -42,10 +42,10 @@ const TABS = [
   { href: '', label: 'My team', icon: Shield },
   { href: '/bought', label: 'Bought players', icon: Gavel },
   { href: '/purse', label: 'Purse tracker', icon: PiggyBank },
-  { href: '/analytics', label: 'Squad balance', icon: BarChart3 },
-  { href: '/players', label: 'Players', icon: Users },
-  { href: '/shortlist', label: 'Shortlist', icon: Star },
   { href: '/balance', label: 'Balance sheet', icon: Wallet },
+  { href: '/analytics', label: 'Squad balance', icon: BarChart3 },
+  { href: '/players', label: 'All players', icon: Users },
+  { href: '/shortlist', label: 'Shortlist', icon: Star },
   { href: '/field', label: 'On the field', icon: StumpsIcon },
 ]
 
