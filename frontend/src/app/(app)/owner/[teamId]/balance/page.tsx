@@ -11,7 +11,7 @@ import { useOwner } from '../frame'
 
 /**
  * Every team's balance sheet, as the organiser sees it: each purse, what every player cost and what's left.
- * The owner's own team comes first and opens by default; the rest are a tap away.
+ * Every team's sheet two across, the owner's own team first; tap a team to open just its sheet.
  */
 export default function OwnerBalancePage() {
   const { view, team } = useOwner()

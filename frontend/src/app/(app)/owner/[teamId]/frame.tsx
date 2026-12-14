@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { ArrowLeft, BarChart3, ExternalLink, Gavel, PiggyBank, Shield, Star, Users, Wallet, X } from 'lucide-react'
+import { ArrowLeft, BarChart3, ExternalLink, Gavel, PiggyBank, Radio, Star, Users, Wallet, X } from 'lucide-react'
 import { StumpsIcon } from '@/components/cricket-icons'
 import { toast } from 'sonner'
 import { Avatar, EmptyState, PageLoader, PlayerName, StatusBadge } from '@/components/ui'
@@ -39,13 +39,13 @@ export function useOwner() {
 }
 
 const TABS = [
-  { href: '', label: 'My team', icon: Shield },
+  { href: '', label: 'Live feed', icon: Radio },
   { href: '/bought', label: 'Bought players', icon: Gavel },
+  { href: '/balance', label: 'Balance sheet', icon: Wallet },
   { href: '/purse', label: 'Purse tracker', icon: PiggyBank },
   { href: '/analytics', label: 'Squad balance', icon: BarChart3 },
-  { href: '/players', label: 'Players', icon: Users },
+  { href: '/players', label: 'All players', icon: Users },
   { href: '/shortlist', label: 'Shortlist', icon: Star },
-  { href: '/balance', label: 'Balance sheet', icon: Wallet },
   { href: '/field', label: 'On the field', icon: StumpsIcon },
 ]
 
