@@ -126,10 +126,11 @@ function Line({ label, amount, balance }: { label: React.ReactNode; amount: Reac
 
 /**
  * Every team's books: an overview table (tap a team to open its sheet), team chips, then the sheets themselves.
- * Shared by the organiser and team owners; `myId` puts the viewer's team first, marked "You", and opens it.
+ * Shared by the organiser and team owners; `myId` puts the viewer's team first, marked "You". Every sheet shows,
+ * two across, until a team is picked.
  */
 export function BalanceBoard({ ledgers, currency, maxSquad, myId }: { ledgers: { team: BalanceTeam & { id: string }; ledger: Ledger }[]; currency: string; maxSquad: number; myId?: string }) {
-  const [pick, setPick] = useState(myId ?? '')
+  const [pick, setPick] = useState('')
   const ordered = myId ? [...ledgers].sort((a, b) => Number(b.team.id === myId) - Number(a.team.id === myId)) : ledgers
   const shown = pick ? ordered.filter((x) => x.team.id === pick) : ordered
   const you = (id: string) => id === myId && <span className="shrink-0 rounded-full bg-lime-glow/15 px-1.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-lime-glow">You</span>
@@ -185,7 +186,7 @@ export function BalanceBoard({ ledgers, currency, maxSquad, myId }: { ledgers: {
         ))}
       </div>
 
-      <div className={cn('grid gap-6', !pick && 'xl:grid-cols-2')}>
+      <div className={cn('grid items-start gap-6', !pick && 'lg:grid-cols-2')}>
         {shown.map(({ team, ledger }) => (
           <BalanceSheet key={team.id} team={team} ledger={ledger} currency={currency} maxSquad={maxSquad} title={team.id === myId ? 'Your balance sheet' : undefined} />
         ))}
