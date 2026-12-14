@@ -1,15 +1,37 @@
 'use client'
 
 import { useMemo } from 'react'
-import { BalanceSheet } from '@/components/balance-sheet'
+import { FileSpreadsheet } from 'lucide-react'
+import { BalanceBoard } from '@/components/balance-sheet'
+import { Button } from '@/components/ui'
+import { exportBalanceSheets } from '@/lib/excel'
+import { moneyShort } from '@/lib/format'
 import { buildLedger } from '@/lib/ledger'
 import { useOwner } from '../frame'
 
-/** The team's balance sheet: its purse, every player it paid for and the balance after each. */
+/**
+ * Every team's balance sheet, as the organiser sees it: each purse, what every player cost and what's left.
+ * The owner's own team comes first and opens by default; the rest are a tap away.
+ */
 export default function OwnerBalancePage() {
   const { view, team } = useOwner()
   const t = view.tournament
-  // The team record and player list are refetched together after each sale, so the sheet always adds up.
-  const ledger = useMemo(() => buildLedger(team.id, team.purse, view.players, t.teamPurse), [team.id, team.purse, view.players, t.teamPurse])
-  return <BalanceSheet team={team} ledger={ledger} currency={t.currency} maxSquad={t.maxSquad} title="Your balance sheet · only your team and the organiser see it" />
+  // Teams and players are refetched together after each sale, so every sheet always adds up. The owner's own
+  // team record is the freshest copy of their purse.
+  const teams = useMemo(() => view.teams.map((x) => (x.id === team.id ? { ...x, purse: team.purse } : x)), [view.teams, team.id, team.purse])
+  const ledgers = useMemo(() => teams.map((x) => ({ team: x, ledger: buildLedger(x.id, x.purse, view.players, t.teamPurse) })), [teams, view.players, t.teamPurse])
+  const cur = t.currency
+  const totalSpent = ledgers.reduce((a, x) => a + x.ledger.spent, 0)
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 className="font-display text-2xl font-bold">Balance sheet</h2>
+          <p className="text-sm text-ink-400">Every team’s purse of {moneyShort(t.teamPurse, cur)}, what each player cost and what’s left. {totalSpent ? `${moneyShort(totalSpent, cur)} spent so far.` : ''}</p>
+        </div>
+        <Button variant="secondary" onClick={() => exportBalanceSheets(view.players, teams, t)}><FileSpreadsheet className="h-4 w-4" /> Excel</Button>
+      </div>
+      <BalanceBoard ledgers={ledgers} currency={cur} maxSquad={t.maxSquad} myId={team.id} />
+    </div>
+  )
 }
