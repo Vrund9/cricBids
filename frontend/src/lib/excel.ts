@@ -1,3 +1,4 @@
+import type { LedgerPlayer } from './ledger'
 import type { OwnerPlayer, Player, RegField, ShortlistRange, Team, Tournament } from './types'
 
 /** Player fields a spreadsheet column can be mapped to. */
@@ -372,7 +373,7 @@ function safeName(s: string) {
 }
 
 /** Every team's balance sheet: a summary sheet, then one sheet per team (starting purse, each player paid for, balance). */
-export async function exportBalanceSheets(players: Player[], teams: Team[], tournament: Pick<Tournament, 'name' | 'teamPurse'>) {
+export async function exportBalanceSheets(players: LedgerPlayer[], teams: Pick<Team, 'id' | 'name' | 'shortName' | 'purse'>[], tournament: Pick<Tournament, 'name' | 'teamPurse'>) {
   const { buildLedger } = await import('./ledger')
   const XLSX = await import('xlsx')
   const wb = XLSX.utils.book_new()
