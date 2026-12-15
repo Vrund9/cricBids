@@ -85,7 +85,7 @@ export function PlayerSpotlight({ player, basePrice, currency, size = 'lg', big,
           <span className="font-display text-4xl font-black leading-none">{category}</span>
         </span>
       ) : (
-        <div className="absolute right-0 top-0 z-10 flex flex-col items-center rounded-2xl border border-gold/40 bg-gold/10 px-2.5 py-1.5 leading-none text-gold">
+        <div className="absolute right-0 top-0 z-10 hidden flex-col items-center rounded-2xl border border-gold/40 bg-gold/10 px-2.5 py-1.5 leading-none text-gold sm:flex">
           <span className="text-[9px] font-bold uppercase tracking-[0.18em] text-gold/80">Category</span>
           <span className="mt-1 font-display text-2xl font-black">{category}</span>
         </div>
@@ -120,6 +120,8 @@ export function PlayerSpotlight({ player, basePrice, currency, size = 'lg', big,
               <RoleIcon className={size === 'xl' ? 'h-5 w-5' : 'h-3 w-3'} />
               {player.roleLabel || player.role}
             </Badge>
+            {/* Phones: the category sits here, beside the role, instead of in the corner over the photo. */}
+            {size !== 'xl' && category && <Badge color="#ffb020" className="sm:hidden">Category {category}</Badge>}
           </div>
         )}
         {/* Line height after the size: a font-size class would otherwise replace it. */}
@@ -158,7 +160,7 @@ export function PlayerInfo({ player, size = 'md', className, tiles }: { player: 
                 {Icon && <span className={cn('shrink-0 place-items-center rounded-lg bg-lime-glow/10 text-lime-glow', xl ? 'grid h-11 w-11' : 'hidden h-10 w-10 sm:grid')}><Icon className={xl ? 'h-6 w-6' : 'h-5 w-5'} /></span>}
                 <span className="min-w-0">
                   <span className={cn('block font-semibold uppercase leading-tight tracking-wider text-ink-200', xl ? 'text-[15px]' : 'text-xs sm:text-sm')}>{d.label}</span>
-                  <span className={cn('mt-0.5 block break-words font-bold text-white', xl ? 'text-2xl' : 'text-base')}>{d.value}</span>
+                  <span className={cn('mt-0.5 block break-words font-bold text-white', xl ? 'text-2xl' : 'text-sm sm:text-base')}>{d.value}</span>
                 </span>
               </li>
             )
@@ -207,9 +209,10 @@ export function PlayerLinks({ player, qr, size = 'md', className }: { player: Pu
               <span className={cn('mt-2 truncate font-semibold text-ink-100', xl ? 'max-w-[9rem] text-sm' : 'max-w-[7rem] text-xs')} title={d.label}>{d.label}</span>
             </li>
           ) : (
-            <li key={d.key} className={cn('flex items-center justify-between gap-4', xl ? 'py-1.5' : 'py-2', 'first:pt-0 last:pb-0')}>
+            // Phones: the label over the link, so the address gets the full width.
+            <li key={d.key} className={cn('flex justify-between first:pt-0 last:pb-0', xl ? 'items-center gap-4 py-1.5' : 'flex-col gap-0.5 py-2 sm:flex-row sm:items-center sm:gap-4')}>
               <span className={cn('min-w-0 shrink truncate', xl ? 'text-lg font-semibold text-ink-200' : 'text-sm text-ink-400')} title={d.label}>{d.label}</span>
-              <a href={url} target="_blank" rel="noopener noreferrer" className={cn('min-w-0 max-w-[65%] truncate text-right font-semibold text-lime-glow hover:underline', xl ? 'text-xl' : 'text-sm')} title={url}>
+              <a href={url} target="_blank" rel="noopener noreferrer" className={cn('min-w-0 truncate font-semibold text-lime-glow hover:underline', xl ? 'max-w-[65%] text-right text-xl' : 'max-w-full text-sm sm:max-w-[65%] sm:text-right')} title={url}>
                 {url.replace(/^https?:\/\/(www\.)?/, '')}
               </a>
             </li>
@@ -234,11 +237,13 @@ function PlayerDetails({ details, size, qr }: { details: ScreenDetail[]; size: '
   // A cricket icon in front of the heading: a bat for batting, a ball for bowling…
   const label = (d: ScreenDetail) => {
     const Icon = detailIcon(d.label)
-    return <>{Icon && <Icon className={cn('shrink-0', xl ? 'h-5 w-5' : 'h-3.5 w-3.5')} />}<span className={xl ? 'truncate' : 'truncate'}>{d.label}</span></>
+    // Phones and the projector: the heading wraps instead of "BOWLING S…"; the mid-size card keeps one line.
+    return <>{Icon && <Icon className={cn('shrink-0', xl ? 'h-5 w-5' : 'h-3.5 w-3.5')} />}<span className={size === 'lg' ? 'truncate' : 'min-w-0 break-words'}>{d.label}</span></>
   }
   const tile = cn('min-w-0 rounded-xl border border-white/10 bg-white/[0.05] text-left', xl ? 'px-4 py-3' : size === 'lg' ? 'px-3 py-1.5' : 'px-2.5 py-1.5')
-  // Wide cards: each group is a row of tiles that wraps only when they don't fit. Phones: a two-column grid.
-  const row = cn('gap-2', size === 'md' ? 'grid grid-cols-2' : xl ? 'grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-2.5' : 'flex flex-wrap justify-center sm:justify-start')
+  // Wide cards: each group is a row of tiles that wraps only when they don't fit (11rem keeps three skills in a row
+  // beside the big projector photo; auto-fit lets two tiles share the row's width). Phones: a two-column grid.
+  const row = cn('gap-2', size === 'md' ? 'grid grid-cols-2' : xl ? 'grid grid-cols-[repeat(auto-fit,minmax(11rem,1fr))] gap-2.5' : 'flex flex-wrap justify-center sm:justify-start')
   return (
     <div className="mt-4 space-y-2">
       {words.length > 0 && (
@@ -262,7 +267,7 @@ function PlayerDetails({ details, size, qr }: { details: ScreenDetail[]; size: '
             return (
               <li key={d.key} className={cn(tile, long && size === 'md' && 'col-span-2', size === 'lg' && 'max-w-[20rem] flex-none')}>
                 <p className={heading} title={d.label}>{label(d)}</p>
-                <p className={cn('font-semibold text-white', long && size === 'md' ? 'line-clamp-3' : 'truncate', xl ? 'text-2xl' : 'text-sm')} title={d.value}>{size !== 'md' ? briefValue(d.value) : d.value}</p>
+                <p className={cn('font-semibold text-white', size === 'md' ? (long ? 'line-clamp-3 break-words' : 'break-words') : 'truncate', xl ? 'text-2xl' : 'text-sm')} title={d.value}>{size !== 'md' ? briefValue(d.value) : d.value}</p>
               </li>
             )
           })}
