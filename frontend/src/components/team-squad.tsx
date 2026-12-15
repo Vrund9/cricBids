@@ -7,7 +7,7 @@ import { BidTimer, ConnIndicator, HammerStamp, LiveDot } from './auction'
 import { roleIcon, detailIcon } from './cricket-icons'
 import { FieldView, NeedCallout, ROLE_LABEL, ROLES, RoleBalance, normRole, squadNeeds, type Role, type RoleNeed } from './squad'
 import { Avatar, Badge, Button, Card, PlayerName } from './ui'
-import { asLink, categoryOf, isCategoryDetail } from '@/lib/display'
+import { asLink, asScore, categoryOf, isCategoryDetail } from '@/lib/display'
 import { money, moneyShort, roleMeta, tintText } from '@/lib/format'
 import type { ConnState } from '@/lib/live'
 import type { OwnerPlayer, ShortlistRange, Snapshot, Team, Tournament } from '@/lib/types'
@@ -121,16 +121,25 @@ export function TeamBanner({ team, tour, squad, spent, purse, slots, maxBid }: {
   )
 }
 
-/**
- * The player under the hammer right now, as a full card: photo, number, role, category and their details,
- * with the live bid, who's leading, and what the player would mean for this squad.
- */
+/** A rating's bar, as on the auction player card: lime fill for the score out of its scale. */
+export function ScoreBar({ n, max, className }: { n: number; max: number; className?: string }) {
+  return (
+    <span className={cn('block h-1.5 overflow-hidden rounded-full bg-white/10', className)} aria-hidden>
+      <span className="block h-full rounded-full bg-lime-bright" style={{ width: `${Math.min(100, (n / max) * 100)}%` }} />
+    </span>
+  )
+}
+
 /** Whether there's a player on the block (or just sold / gone unsold) for OnTheBlock to show. */
 export function hasBlockPlayer(snap: Snapshot | null) {
   const s = snap?.current?.player.status
   return s === 'LIVE' || s === 'SOLD' || s === 'UNSOLD'
 }
 
+/**
+ * The player under the hammer right now, as a full card: photo, number, role, category and their details,
+ * with the live bid, who's leading, and what the player would mean for this squad.
+ */
 export function OnTheBlock({ snap, skew = 0, tour, needs, slots, maxBid, shortlist, className, teamId }: { snap: Snapshot | null; skew?: number; tour: SquadTournament; needs: RoleNeed[]; slots: number; maxBid: number; shortlist?: ShortlistProps; className?: string; /** The viewer's team, so a sale to them is celebrated as theirs */ teamId?: string }) {
   const c = snap?.current
   if (!snap || !c || !hasBlockPlayer(snap)) return null
@@ -150,7 +159,7 @@ export function OnTheBlock({ snap, skew = 0, tour, needs, slots, maxBid, shortli
     p.bowlingStyle && p.bowlingStyle !== 'Does not bowl' && { key: 'bowlingStyle', label: 'Bowling', value: p.bowlingStyle },
     p.age && { key: 'age', label: 'Age', value: `${p.age} yrs` },
     p.city && { key: 'city', label: 'City', value: p.city },
-  ].filter(Boolean) as { key: string; label: string; value: string }[]).filter((d) => !asLink(d.value) && !isCategoryDetail(d)).slice(0, 8)
+  ].filter(Boolean) as { key: string; label: string; value: string; max?: number }[]).filter((d) => !asLink(d.value) && !isCategoryDetail(d)).slice(0, 8)
   const category = categoryOf(p)
   const fit = !slots ? { text: 'Your squad is full', tone: 'text-ink-300' } : need?.gap ? { text: `Fills a need · ${need.gap} ${ROLE_LABEL[need.role].toLowerCase()}${need.gap > 1 ? 's' : ''} short`, tone: 'text-lime-glow' } : { text: 'Role already covered', tone: 'text-ink-300' }
   const affordable = !slots ? false : bid <= maxBid
@@ -188,12 +197,21 @@ export function OnTheBlock({ snap, skew = 0, tour, needs, slots, maxBid, shortli
             <ul className="mt-4 flex flex-wrap gap-2">
               {facts.map((d) => {
                 const Icon = detailIcon(d.label)
+                // Ratings read as on the auction card: the score out of its scale, with a bar.
+                const score = asScore(d.value, d.max)
                 return (
-                  <li key={d.key} className="flex max-w-full items-center gap-2.5 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2">
+                  <li key={d.key} className={cn('flex max-w-full items-center gap-2.5 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2', score && 'min-w-[9.5rem]')}>
                     {Icon && <Icon className="h-4.5 w-4.5 shrink-0 text-lime-glow" />}
-                    <span className="min-w-0">
+                    <span className="min-w-0 flex-1">
                       <span className="block text-[11px] font-bold uppercase tracking-wider text-ink-300">{d.label}</span>
-                      <span className="block break-words text-sm font-semibold text-white">{d.value}</span>
+                      {score ? (
+                        <>
+                          <span className="block font-display text-base font-black leading-tight text-white tabular">{score.n}<span className="ml-0.5 text-xs font-bold text-ink-200">/{score.max}</span></span>
+                          <ScoreBar n={score.n} max={score.max} className="mt-1" />
+                        </>
+                      ) : (
+                        <span className="block break-words text-sm font-semibold text-white">{d.value}</span>
+                      )}
                     </span>
                   </li>
                 )
