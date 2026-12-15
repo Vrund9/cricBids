@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react'
 import { motion } from 'motion/react'
 import { BarChart3, Crown, Gavel, Lock, Search, Sparkles, Star, Trophy, UserCheck, Users, Wallet } from 'lucide-react'
-import { BidTimer, ConnIndicator, LiveDot } from './auction'
+import { BidTimer, ConnIndicator, HammerStamp, LiveDot } from './auction'
 import { roleIcon, detailIcon } from './cricket-icons'
 import { FieldView, NeedCallout, ROLE_LABEL, ROLES, RoleBalance, normRole, squadNeeds, type Role, type RoleNeed } from './squad'
 import { Avatar, Badge, Button, Card, PlayerName } from './ui'
@@ -86,7 +86,7 @@ export function TeamSquad({
         </div>
       )}
       <TeamBanner team={team} tour={tour} squad={s.squad} spent={s.spent} purse={s.purse} slots={s.slots} maxBid={s.maxBid} />
-      <OnTheBlock snap={snap} skew={skew} tour={tour} needs={s.needs} slots={s.slots} maxBid={s.maxBid} shortlist={shortlist} />
+      <OnTheBlock snap={snap} skew={skew} tour={tour} needs={s.needs} slots={s.slots} maxBid={s.maxBid} shortlist={shortlist} teamId={team.id} />
       <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
         <SquadBalanceCard needs={s.needs} open={s.open} slots={s.slots} purse={s.purse} currency={tour.currency} />
         <StillAvailable pool={s.pool} needs={s.needs} tour={tour} maxBid={s.slots ? s.maxBid : null} shortlist={shortlist} />
@@ -131,7 +131,7 @@ export function hasBlockPlayer(snap: Snapshot | null) {
   return s === 'LIVE' || s === 'SOLD' || s === 'UNSOLD'
 }
 
-export function OnTheBlock({ snap, skew = 0, tour, needs, slots, maxBid, shortlist, className }: { snap: Snapshot | null; skew?: number; tour: SquadTournament; needs: RoleNeed[]; slots: number; maxBid: number; shortlist?: ShortlistProps; className?: string }) {
+export function OnTheBlock({ snap, skew = 0, tour, needs, slots, maxBid, shortlist, className, teamId }: { snap: Snapshot | null; skew?: number; tour: SquadTournament; needs: RoleNeed[]; slots: number; maxBid: number; shortlist?: ShortlistProps; className?: string; /** The viewer's team, so a sale to them is celebrated as theirs */ teamId?: string }) {
   const c = snap?.current
   if (!snap || !c || !hasBlockPlayer(snap)) return null
   const p = c.player
@@ -158,6 +158,8 @@ export function OnTheBlock({ snap, skew = 0, tour, needs, slots, maxBid, shortli
   return (
     <Card className={cn('@container relative overflow-hidden', onList && liveNow && 'ring-2 ring-gold/50', className)}>
       <div className="pointer-events-none absolute inset-0" style={{ background: `radial-gradient(700px 280px at 0% 0%, ${rm.color}26, transparent 70%)` }} />
+      {/* The hammer moment, played over this card when the player is sold or goes unsold. */}
+      <HammerStamp snap={snap} myTeamId={teamId} />
       <div className="relative flex flex-wrap items-center gap-3 border-b border-white/5 px-5 py-3">
         <Gavel className="h-5 w-5 text-gold" />
         <h3 className="section-label">{liveNow ? 'On the block now' : p.status === 'SOLD' ? 'Just sold' : 'Just went unsold'}</h3>

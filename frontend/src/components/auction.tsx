@@ -148,15 +148,16 @@ export function PlayerInfo({ player, size = 'md', className, tiles }: { player: 
     return (
       <Card className={cn(xl ? 'px-5 py-4' : 'p-5', className)}>
         <h3 className={cn('section-label', xl ? 'mb-3' : 'mb-4')}>Player info</h3>
-        <motion.ul key={player.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="flex flex-wrap gap-3">
+        <motion.ul key={player.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className={xl ? 'flex flex-wrap gap-3' : 'grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:gap-3'}>
           {info.map((d) => {
             const Icon = detailIcon(d.label)
             return (
               // Each tile is as wide as its text, so the whole answer shows; a very long one wraps.
-              <li key={d.key} className="flex max-w-full items-center gap-3 rounded-xl border border-white/10 bg-white/[0.04] px-3.5 py-2.5">
-                {Icon && <span className={cn('grid shrink-0 place-items-center rounded-lg bg-lime-glow/10 text-lime-glow', xl ? 'h-11 w-11' : 'h-10 w-10')}><Icon className={xl ? 'h-6 w-6' : 'h-5 w-5'} /></span>}
+              // Phones: two tiles a row, without the icon, so ten details don't make a page-long list.
+              <li key={d.key} className={cn('flex min-w-0 max-w-full items-center rounded-xl border border-white/10 bg-white/[0.04]', xl ? 'gap-3 px-3.5 py-2.5' : 'gap-3 px-3 py-2 sm:px-3.5 sm:py-2.5')}>
+                {Icon && <span className={cn('shrink-0 place-items-center rounded-lg bg-lime-glow/10 text-lime-glow', xl ? 'grid h-11 w-11' : 'hidden h-10 w-10 sm:grid')}><Icon className={xl ? 'h-6 w-6' : 'h-5 w-5'} /></span>}
                 <span className="min-w-0">
-                  <span className={cn('block font-semibold uppercase leading-tight tracking-wider text-ink-200', xl ? 'text-[15px]' : 'text-sm')}>{d.label}</span>
+                  <span className={cn('block font-semibold uppercase leading-tight tracking-wider text-ink-200', xl ? 'text-[15px]' : 'text-xs sm:text-sm')}>{d.label}</span>
                   <span className={cn('mt-0.5 block break-words font-bold text-white', xl ? 'text-2xl' : 'text-base')}>{d.value}</span>
                 </span>
               </li>
@@ -522,10 +523,11 @@ export function RecentSales({ snap, limit = 6, size = 'md' }: { snap: Snapshot; 
 
 // ───────────────────────── SOLD / UNSOLD overlay ─────────────────────────
 
-function Confetti({ color }: { color: string }) {
+/** `spread` scales how far the bits fly: 1 for a full screen, less inside a card. */
+function Confetti({ color, spread = 1 }: { color: string; spread?: number }) {
   const bits = useMemo(
-    () => Array.from({ length: 24 }, (_, i) => ({ i, x: (Math.random() - 0.5) * 900, y: -Math.random() * 500 - 100, r: Math.random() * 720 - 360, c: i % 3 === 0 ? '#ffb020' : i % 3 === 1 ? color : '#ffffff', s: 6 + Math.random() * 8 })),
-    [color],
+    () => Array.from({ length: 24 }, (_, i) => ({ i, x: (Math.random() - 0.5) * 900 * spread, y: (-Math.random() * 500 - 100) * spread, r: Math.random() * 720 - 360, c: i % 3 === 0 ? '#ffb020' : i % 3 === 1 ? color : '#ffffff', s: 6 + Math.random() * 8 })),
+    [color, spread],
   )
   return (
     <div className="pointer-events-none absolute left-1/2 top-1/2">
@@ -543,9 +545,15 @@ export function isRecordSale(snap: Snapshot, playerId?: string, amount?: number 
   return (amount ?? 0) > 0 && others.length > 0 && (amount ?? 0) >= Math.max(...others)
 }
 
-export function HammerOverlay({ snap, duration = 3200 }: { snap: Snapshot | null; duration?: number }) {
+/**
+ * The SOLD / UNSOLD event to celebrate right now, for `duration` ms after the hammer falls; null otherwise.
+ * The event already current when the page opened is never replayed. `dismiss` ends it early.
+ */
+export function useHammerEvent(snap: Snapshot | null, duration = 3200) {
   const [show, setShow] = useState<AuctionEvent | null>(null)
   const lastAt = useRef<number | null>(null)
+  // Set by the first snapshot seen, even one with no event yet: so the very first sale still celebrates.
+  const seen = useRef(false)
   // Timer in a ref: any rebroadcast during the overlay re-runs the effect, and clearing the
   // timer in its cleanup used to leave the overlay stuck until someone clicked it.
   const hide = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -553,21 +561,27 @@ export function HammerOverlay({ snap, duration = 3200 }: { snap: Snapshot | null
     if (hide.current) clearTimeout(hide.current)
   }, [])
   useEffect(() => {
-    const e = snap?.lastEvent
-    if (!e) return
-    if (lastAt.current === null) {
-      lastAt.current = e.at // don't replay the event that was already current when the page opened
+    if (!snap) return
+    const e = snap.lastEvent
+    if (!seen.current) {
+      seen.current = true
+      lastAt.current = e?.at ?? null // don't replay the event that was already current when the page opened
       return
     }
-    if (e.at === lastAt.current) return
+    if (!e || e.at === lastAt.current) return
     lastAt.current = e.at
     if (hide.current) clearTimeout(hide.current)
     if (e.type === 'SOLD' || e.type === 'UNSOLD') {
       setShow(e)
       hide.current = setTimeout(() => setShow(null), duration)
     } else setShow(null)
-  }, [snap?.lastEvent, duration])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [snap?.lastEvent, !!snap, duration])
+  return { show, dismiss: () => setShow(null) }
+}
 
+export function HammerOverlay({ snap, duration = 3200 }: { snap: Snapshot | null; duration?: number }) {
+  const { show, dismiss } = useHammerEvent(snap, duration)
   const record = !!show && !!snap && show.type === 'SOLD' && isRecordSale(snap, show.playerId, show.amount)
   const player = show && snap ? (snap.current && snap.current.player.id === show.playerId ? snap.current.player : snap.sold.find((p) => p.id === show.playerId)) : null
   const team = show?.teamId ? snap?.teams.find((t) => t.id === show.teamId) : null
@@ -577,7 +591,7 @@ export function HammerOverlay({ snap, duration = 3200 }: { snap: Snapshot | null
   return (
     <AnimatePresence>
       {show && player && (
-        <motion.div className="fixed inset-0 z-50 grid place-items-center overflow-hidden bg-ink-950/85 p-6 backdrop-blur-md" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setShow(null)}>
+        <motion.div className="fixed inset-0 z-50 grid place-items-center overflow-hidden bg-ink-950/85 p-6 backdrop-blur-md" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={dismiss}>
           {sold && <Confetti color={color} />}
           {record && <Confetti color="#ffffff" />}
           <motion.div initial={{ scale: 0.7, opacity: 0, y: 40 }} animate={{ scale: 1, opacity: 1, y: 0 }} exit={{ scale: 0.9, opacity: 0 }} transition={{ type: 'spring', stiffness: 220, damping: 18 }} className="relative flex flex-col items-center text-center">
@@ -611,6 +625,79 @@ export function HammerOverlay({ snap, duration = 3200 }: { snap: Snapshot | null
               <p className="mt-4 text-xl text-ink-300">No team picked this player — they may return in the re-auction round.</p>
             )}
           </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  )
+}
+
+/**
+ * The hammer moment inside a card (the owner's "On the block"): the card dims, a SOLD or UNSOLD stamp slams
+ * down, and the buyer and price come in, with confetti in the team's colour. When `myTeamId` bought, it says
+ * so. The card must be `relative overflow-hidden`; a tap clears it.
+ */
+export function HammerStamp({ snap, myTeamId, duration = 3600 }: { snap: Snapshot | null; myTeamId?: string; duration?: number }) {
+  const { show, dismiss } = useHammerEvent(snap, duration)
+  const sold = show?.type === 'SOLD'
+  const team = show?.teamId ? snap?.teams.find((t) => t.id === show.teamId) : null
+  const color = team?.color ?? '#ffb020'
+  const mine = sold && !!myTeamId && show?.teamId === myTeamId
+  const record = sold && !!snap && isRecordSale(snap, show?.playerId, show?.amount)
+  return (
+    <AnimatePresence>
+      {show && (
+        <motion.div
+          key={show.at}
+          role="status"
+          aria-live="assertive"
+          className="absolute inset-0 z-30 grid cursor-pointer place-items-center overflow-hidden bg-ink-950/80 p-6 backdrop-blur-sm"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          onClick={dismiss}
+        >
+          <div className="pointer-events-none absolute inset-0" style={{ background: `radial-gradient(520px 260px at 50% 45%, ${sold ? color : '#ff4d6d'}40, transparent 70%)` }} />
+          {sold && <Confetti color={color} spread={0.6} />}
+          {mine && <Confetti color="#c8ff2e" spread={0.6} />}
+          <div className="relative flex flex-col items-center text-center">
+            {mine && (
+              <motion.p initial={{ y: -16, opacity: 0, scale: 0.8 }} animate={{ y: 0, opacity: 1, scale: 1 }} transition={{ delay: 0.5, type: 'spring', stiffness: 300, damping: 16 }} className="mb-4 rounded-full bg-lime-bright px-4 py-1 font-display text-sm font-black uppercase tracking-[0.25em] text-on-accent shadow-[0_0_30px_rgba(200,255,46,0.55)]">
+                Your buy!
+              </motion.p>
+            )}
+            {record && !mine && (
+              <motion.p initial={{ scale: 0 }} animate={{ scale: [0, 1.2, 1] }} transition={{ delay: 0.5, duration: 0.45 }} className="mb-4 rounded-full bg-gold-bright px-4 py-1 font-display text-sm font-black uppercase tracking-[0.25em] text-on-gold">
+                Record buy
+              </motion.p>
+            )}
+            <div className="relative">
+              <motion.div
+                initial={{ scale: 3, rotate: -25, opacity: 0 }}
+                animate={{ scale: 1, rotate: -8, opacity: 1 }}
+                transition={{ type: 'spring', stiffness: 320, damping: 13 }}
+                className={cn('rounded-2xl border-[5px] bg-ink-950/70 px-6 py-1.5 font-display text-5xl font-black tracking-widest @2xl:text-6xl', sold ? 'border-gold text-gold' : 'border-rose-hot text-rose-hot')}
+              >
+                {sold ? 'SOLD' : 'UNSOLD'}
+              </motion.div>
+              {sold && (
+                <motion.div initial={{ rotate: -70, x: -30, opacity: 0 }} animate={{ rotate: [-70, 20, 0], x: 0, opacity: 1 }} transition={{ delay: 0.05, duration: 0.5 }} className="absolute -bottom-5 -left-7 grid h-12 w-12 place-items-center rounded-xl bg-gold-bright text-on-gold shadow-2xl">
+                  <Gavel className="h-6 w-6" />
+                </motion.div>
+              )}
+            </div>
+            {show.name && <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.3 }} className="mt-6 font-display text-2xl font-extrabold">{show.name}</motion.p>}
+            {sold && team ? (
+              <motion.div initial={{ y: 16, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.35 }} className="mt-3 flex flex-col items-center gap-2">
+                <span className="inline-flex items-center gap-2 rounded-xl py-1.5 pl-1.5 pr-4" style={{ background: `${color}2a` }}>
+                  <Avatar src={team.logoUrl} name={team.shortName} size={30} rounded="xl" color={color} />
+                  <span className="text-lg font-bold" style={{ color: tintText(color) }}>{team.name}</span>
+                </span>
+                <span className="font-display text-4xl font-black text-gold tabular">{money(show.amount ?? 0, snap!.tournament.currency)}</span>
+              </motion.div>
+            ) : (
+              !sold && <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.35 }} className="mt-3 max-w-xs text-sm text-ink-300">No team picked this player — they may come back in the re-auction round.</motion.p>
+            )}
+          </div>
         </motion.div>
       )}
     </AnimatePresence>

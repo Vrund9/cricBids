@@ -152,8 +152,8 @@ export function LiveView({ token, initial, projector: startProjector = false }: 
   // What the organiser has switched on for this screen (Settings → Screen display); changes arrive live.
   const parts = screenParts(t.screen)
   const desk = projector || wide
-  // Wide screens move the player's extra details into a Player info panel under the player card.
-  const extra = desk && snap.current ? splitDetails(snap.current.player.details ?? []) : null
+  // The player's extra details go in a Player info panel under the player card (phones too, under the bidding).
+  const extra = snap.current ? splitDetails(snap.current.player.details ?? []) : null
   const hasInfo = !!extra && (extra.info.length > 0 || extra.links.length > 0)
   // Narrow layouts: bidding and recent buys get a side column when either is on.
   const sideColumn = (!!snap.current && parts.bids) || parts.recentBuys
@@ -164,7 +164,7 @@ export function LiveView({ token, initial, projector: startProjector = false }: 
     <Card className={cn('@container relative overflow-hidden', desk && 'flex flex-1 flex-col', projector ? 'min-h-[430px] p-7' : 'p-5 sm:p-8')}>
       <RoleAura role={snap.current.player.role} />
       <AnimatePresence mode="wait">
-        <PlayerSpotlight key={snap.current.player.id} player={snap.current.player} basePrice={snap.current.basePrice} currency={t.currency} size={desk ? 'xl' : 'md'} big={desk && bigPhoto} onToggleBig={desk && parts.photo ? toggleBigPhoto : undefined} parts={parts} infoOutside={desk} priceOutside fillPhoto={desk} />
+        <PlayerSpotlight key={snap.current.player.id} player={snap.current.player} basePrice={snap.current.basePrice} currency={t.currency} size={desk ? 'xl' : 'md'} big={desk && bigPhoto} onToggleBig={desk && parts.photo ? toggleBigPhoto : undefined} parts={parts} infoOutside priceOutside fillPhoto={desk} />
       </AnimatePresence>
     </Card>
   )
@@ -198,14 +198,16 @@ export function LiveView({ token, initial, projector: startProjector = false }: 
         <div className={cn('mx-auto flex items-center px-4 sm:px-6', projector ? 'h-24 gap-4' : 'h-16 gap-3 sm:h-20', !projector && 'max-w-[1600px]')}>
           {t.logoUrl ? <Avatar src={t.logoUrl} name={t.name} size={projector ? 68 : 48} rounded="xl" className="shadow-lg ring-1 ring-white/10" /> : <LogoMark className={projector ? 'h-14 w-14' : 'h-10 w-10'} />}
           <div className="min-w-0 flex-1">
-            <h1 className={cn('truncate font-display font-black leading-tight', projector ? 'text-4xl' : 'text-xl sm:text-3xl')}>{t.name}</h1>
+            {/* Phones: up to two lines, so a long tournament name isn't cut to "Corporate Cri…". */}
+            <h1 className={cn('font-display font-black leading-tight', projector ? 'truncate text-4xl' : 'line-clamp-2 text-lg sm:truncate sm:text-3xl')}>{t.name}</h1>
             <p className={cn('hidden truncate text-ink-300 sm:block', projector ? 'mt-0.5 text-lg font-semibold' : 'text-sm')}>
               {snap.counts.sold} sold · {snap.counts.unsold} unsold · {snap.counts.available + snap.counts.live} to go{snap.round > 1 ? ` · Round ${snap.round}` : ''}
             </p>
           </div>
           <AuctionProgress counts={snap.counts} big={projector} />
-          {t.status === 'LIVE' && <LiveDot big />}
-          {t.status === 'PAUSED' && <LiveDot label="PAUSED" color="#ffb020" big />}
+          {/* The big pill from tablets up; phones get the compact one so the name keeps its room. */}
+          {t.status === 'LIVE' && (projector ? <LiveDot big /> : <><span className="sm:hidden"><LiveDot /></span><span className="hidden sm:inline-flex"><LiveDot big /></span></>)}
+          {t.status === 'PAUSED' && (projector ? <LiveDot label="PAUSED" color="#ffb020" big /> : <><span className="sm:hidden"><LiveDot label="PAUSED" color="#ffb020" /></span><span className="hidden sm:inline-flex"><LiveDot label="PAUSED" color="#ffb020" big /></span></>)}
           <div className="hidden sm:block"><ConnIndicator conn={conn} viewers={parts.viewers ? viewers : undefined} big /></div>
           <button onClick={toggleSound} className="rounded-xl p-2 text-ink-300 hover:bg-white/5 hover:text-white" aria-label={sound ? 'Mute sounds' : 'Turn on sounds'}>
             {sound ? <Volume2 className="h-6 w-6" /> : <VolumeX className="h-6 w-6" />}
@@ -272,7 +274,10 @@ export function LiveView({ token, initial, projector: startProjector = false }: 
               </div>
             </div>
           ) : (
-          /* Phones and the normal view's narrow widths: the player and bid, with bidding and recent buys beside or under them. */
+          /*
+            Phones and tablets: the Live tab has everything about the player up now — card, bid, bidding and the
+            player's details; the Teams tab has the purses and recent buys.
+          */
           <div className={cn('grid', projector ? cn('gap-5', sideColumn && 'grid-cols-[minmax(0,2.3fr)_minmax(320px,1fr)]') : cn('gap-6', sideColumn && 'lg:grid-cols-[minmax(0,2.3fr)_minmax(320px,1fr)]'))}>
             <section className={cn(projector ? 'space-y-5' : 'space-y-6', !projector && tab !== 'live' && 'hidden lg:block')}>
               {t.status === 'PAUSED' && <PausedBanner />}
@@ -280,13 +285,14 @@ export function LiveView({ token, initial, projector: startProjector = false }: 
                 <>
                   {playerCard}
                   <BidDisplay snap={snap} skew={skew} size="md" timer={parts.timer} showBase={parts.basePrice} />
+                  {bidsCard}
+                  {hasInfo && <InfoRow player={snap.current.player} qr={parts.qr} links={extra!.links.length > 0} info={extra!.info.length > 0} projector={false} />}
                 </>
               ) : (
                 <RoundBreak snap={snap} />
               )}
             </section>
             <aside className={cn(projector ? 'space-y-5' : 'space-y-6', !projector && tab === 'live' && 'hidden lg:block')}>
-              {snap.current && bidsCard}
               {parts.purses && (
                 <Card className={cn('p-5', projector ? 'hidden' : 'lg:hidden')}>
                   <h3 className="mb-3 section-label">Team purses</h3>
