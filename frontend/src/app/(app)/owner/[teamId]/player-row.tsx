@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { ChevronDown, ExternalLink, Target } from 'lucide-react'
 import { ROLE_LABEL, normRole } from '@/components/squad'
-import { ShortlistStar } from '@/components/team-squad'
+import { ScoreBar, ShortlistStar } from '@/components/team-squad'
 import { Avatar, Badge, Button, Input, PlayerName } from '@/components/ui'
 import { asLink, asScore, briefValue, linkLabel } from '@/lib/display'
 import { moneyShort, roleMeta } from '@/lib/format'
@@ -72,6 +72,17 @@ export function PlayerRow({ p, base, currency, soldTo, mine, on, onToggle, range
               <span className="mt-1.5 flex flex-wrap gap-1.5">
                 {facts.slice(0, SHOWN).map(({ c, v, plain }) => {
                   const link = asLink(v)
+                  // A rating ("4/5") gets a small bar, like the auction player card.
+                  const score = !link && asScore(v)
+                  if (score) {
+                    return (
+                      <span key={c.key} className="inline-flex items-center gap-1.5 rounded-md border border-white/5 bg-white/[0.04] px-2 py-0.5 text-[13px]" title={`${c.label}: ${v}`}>
+                        <span className="shrink-0 text-ink-300">{c.label}</span>
+                        <span className="font-semibold text-ink-100 tabular">{score.n}<span className="text-ink-300">/{score.max}</span></span>
+                        <ScoreBar n={score.n} max={score.max} className="w-10" />
+                      </span>
+                    )
+                  }
                   return (
                     <span key={c.key} className="inline-flex max-w-[16rem] items-baseline gap-1 truncate rounded-md border border-white/5 bg-white/[0.04] px-2 py-0.5 text-[13px]" title={`${c.label}: ${v}`}>
                       {!plain && <span className="shrink-0 text-ink-300">{c.label}</span>}
