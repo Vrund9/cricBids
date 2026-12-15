@@ -20,7 +20,7 @@ export default function OwnerTeamPage() {
     <div className="space-y-6">
       {running && <div className="flex justify-end"><ConnIndicator conn={conn} viewers={viewers} /></div>}
       <div className={cn('grid grid-cols-[minmax(0,1fr)] items-start gap-6', onBlock && 'xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]')}>
-        {onBlock && <OnTheBlock snap={snap} skew={skew} tour={t} needs={s.needs} slots={s.slots} maxBid={s.maxBid} shortlist={list} className="xl:sticky xl:top-4" />}
+        {onBlock && <OnTheBlock snap={snap} skew={skew} tour={t} needs={s.needs} slots={s.slots} maxBid={s.maxBid} shortlist={list} teamId={team.id} className="xl:sticky xl:top-4" />}
         <StillAvailable pool={s.pool} needs={s.needs} tour={t} maxBid={s.slots ? s.maxBid : null} shortlist={list} />
       </div>
     </div>
