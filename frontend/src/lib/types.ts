@@ -67,7 +67,8 @@ export interface IncrementTier {
   step: number
 }
 
-export type FieldType = 'text' | 'textarea' | 'number' | 'tel' | 'email' | 'select' | 'photo'
+/** `image` is a picture the organiser shows in the form (e.g. a payment QR code), not a question. */
+export type FieldType = 'text' | 'textarea' | 'number' | 'tel' | 'email' | 'select' | 'photo' | 'image'
 
 export interface RegField {
   key: string
@@ -78,6 +79,8 @@ export interface RegField {
   options?: string[]
   builtin?: boolean
   locked?: boolean
+  /** For an `image` field: the organiser's picture */
+  imageUrl?: string
 }
 
 export interface Team {

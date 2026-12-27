@@ -3,20 +3,20 @@
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Reorder, motion, AnimatePresence } from 'motion/react'
-import { ArrowDown, ArrowUp, Download, GripVertical, Lock, Plus, RefreshCw, Save, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, Download, GripVertical, ImagePlus, Loader2, Lock, Plus, RefreshCw, Save, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { useTournament } from '@/components/tournament-context'
 import { Button, Card, Field, Input, Select, Switch } from '@/components/ui'
 import { ShareLink } from '@/components/share'
 import { PlayersNav } from '@/components/players-nav'
-import { api, SITE_URL } from '@/lib/api'
+import { api, SITE_URL, uploadImage } from '@/lib/api'
 import { downloadTemplate } from '@/lib/excel'
 import type { FieldType, RegField } from '@/lib/types'
 import { cn } from '@/lib/cn'
 import { useConfirm } from '@/components/confirm'
 
 const TYPE_LABEL: Record<FieldType, string> = {
-  text: 'Short text', textarea: 'Paragraph', number: 'Number', tel: 'Phone', email: 'Email', select: 'Dropdown', photo: 'Photo upload',
+  text: 'Short text', textarea: 'Paragraph', number: 'Number', tel: 'Phone', email: 'Email', select: 'Dropdown', photo: 'Photo upload', image: 'Picture / QR',
 }
 
 export default function RegistrationPage() {
@@ -83,7 +83,8 @@ export default function RegistrationPage() {
   }
 
   const save = async () => {
-    if (custom.some((f) => !f.label.trim())) return toast.error('Every custom question needs a label')
+    if (custom.some((f) => f.type !== 'image' && !f.label.trim())) return toast.error('Every custom question needs a label')
+    if (custom.some((f) => f.type === 'image' && !f.imageUrl)) return toast.error('Upload a picture for every picture field')
     if (custom.some((f) => f.type === 'select' && !f.options?.filter(Boolean).length)) return toast.error('Dropdown questions need at least one option')
     setSaving(true)
     try {
@@ -169,10 +170,18 @@ export default function RegistrationPage() {
                       <button onClick={() => move(i, 1)} aria-label="Move down" className="hover:text-white"><ArrowDown className="h-3.5 w-3.5" /></button>
                     </div>
                     <div className="grid flex-1 gap-3 sm:grid-cols-[1fr_160px]">
-                      <Input placeholder="Question, e.g. Jersey size" value={f.label} onChange={(e) => patch(f.key, { label: e.target.value })} />
-                      <Select value={f.type} onChange={(e) => patch(f.key, { type: e.target.value as FieldType, options: e.target.value === 'select' ? f.options ?? ['', ''] : undefined })}>
-                        {(['text', 'textarea', 'number', 'tel', 'email', 'select'] as FieldType[]).map((ty) => <option key={ty} value={ty}>{TYPE_LABEL[ty]}</option>)}
+                      <Input placeholder={f.type === 'image' ? 'Caption, e.g. Scan to pay the ₹500 entry fee' : 'Question, e.g. Jersey size'} value={f.label} onChange={(e) => patch(f.key, { label: e.target.value })} />
+                      <Select
+                        value={f.type}
+                        onChange={(e) => {
+                          const type = e.target.value as FieldType
+                          // A picture isn't answered, so it's never required.
+                          patch(f.key, { type, options: type === 'select' ? f.options ?? ['', ''] : undefined, ...(type === 'image' ? { required: false } : { imageUrl: undefined }) })
+                        }}
+                      >
+                        {(['text', 'textarea', 'number', 'tel', 'email', 'select', 'image'] as FieldType[]).map((ty) => <option key={ty} value={ty}>{TYPE_LABEL[ty]}</option>)}
                       </Select>
+                      {f.type === 'image' && <PictureUpload value={f.imageUrl} onChange={(imageUrl) => patch(f.key, { imageUrl })} />}
                       {f.type === 'select' && (
                         <Field className="sm:col-span-2" hint="One option per line">
                           <textarea
@@ -183,9 +192,13 @@ export default function RegistrationPage() {
                         </Field>
                       )}
                       <div className="flex items-center gap-4 sm:col-span-2">
-                        <label className="flex items-center gap-2 text-xs text-ink-300">
-                          <input type="checkbox" className="accent-lime-glow" checked={f.required} onChange={(e) => patch(f.key, { required: e.target.checked })} /> Required
-                        </label>
+                        {f.type === 'image' ? (
+                          <span className="text-xs text-ink-400">Shown in the form for players to see — nothing to answer.</span>
+                        ) : (
+                          <label className="flex items-center gap-2 text-xs text-ink-300">
+                            <input type="checkbox" className="accent-lime-glow" checked={f.required} onChange={(e) => patch(f.key, { required: e.target.checked })} /> Required
+                          </label>
+                        )}
                         <button className="ml-auto inline-flex items-center gap-1 text-xs text-rose-hot hover:underline" onClick={() => setCustom(custom.filter((x) => x.key !== f.key))}>
                           <Trash2 className="h-3.5 w-3.5" /> Remove
                         </button>
@@ -258,5 +271,45 @@ export default function RegistrationPage() {
       </div>
     </div>
     </div>
+  )
+}
+
+/**
+ * The organiser's picture for a picture field (a payment QR code, a poster…): upload, preview, replace.
+ * Not cropped, so a QR code keeps its quiet zone and stays scannable.
+ */
+function PictureUpload({ value, onChange }: { value?: string; onChange: (url: string) => void }) {
+  const [uploading, setUploading] = useState(false)
+  return (
+    <label className={cn('flex cursor-pointer items-center gap-4 rounded-2xl border border-dashed p-3 transition hover:bg-white/[0.02] sm:col-span-2', value ? 'border-white/15' : 'border-lime-glow/40')}>
+      {value ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={value} alt="" className="h-24 w-24 shrink-0 rounded-xl bg-white object-contain p-1" />
+      ) : (
+        <span className="grid h-24 w-24 shrink-0 place-items-center rounded-xl bg-white/5">{uploading ? <Loader2 className="h-6 w-6 animate-spin text-ink-300" /> : <ImagePlus className="h-7 w-7 text-ink-300" />}</span>
+      )}
+      <span className="text-sm">
+        <span className="block font-semibold">{uploading ? 'Uploading…' : value ? 'Change picture' : 'Upload a picture'}</span>
+        <span className="text-xs text-ink-400">A Google Pay / UPI QR code, a poster… JPG or PNG, under 5 MB.</span>
+      </span>
+      <input
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={async (e) => {
+          const file = e.target.files?.[0]
+          e.target.value = ''
+          if (!file) return
+          setUploading(true)
+          try {
+            onChange(await uploadImage(file))
+          } catch (err) {
+            toast.error((err as Error).message)
+          } finally {
+            setUploading(false)
+          }
+        }}
+      />
+    </label>
   )
 }

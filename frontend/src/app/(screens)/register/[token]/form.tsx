@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { CalendarDays, Camera, CheckCircle2, Lock, MapPin, Share2 } from 'lucide-react'
+import { CalendarDays, Camera, CheckCircle2, Download, Lock, MapPin, Share2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { LogoMark } from '@/components/brand'
 import { ThemeToggle } from '@/components/theme-toggle'
@@ -134,6 +134,23 @@ function FieldInput({ field: f, value, error, onChange, token, uploading, setUpl
       {f.label} {f.required && <span className="text-rose-hot">*</span>}
     </>
   )
+  // The organiser's picture (e.g. a payment QR code): shown, not answered. On a phone the player can't scan
+  // their own screen, so it can be saved and scanned from the gallery.
+  if (f.type === 'image') {
+    if (!f.imageUrl) return null
+    return (
+      <figure className="rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-center">
+        {f.label && <figcaption className="mb-3 text-sm font-semibold text-white">{f.label}</figcaption>}
+        <a href={f.imageUrl} target="_blank" rel="noopener noreferrer" className="mx-auto block w-fit">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={f.imageUrl} alt={f.label || 'Picture from the organiser'} className="mx-auto max-h-[420px] w-auto max-w-full rounded-xl bg-white object-contain p-2" />
+        </a>
+        <a href={f.imageUrl} download target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-lime-glow hover:underline">
+          <Download className="h-3.5 w-3.5" /> Save picture
+        </a>
+      </figure>
+    )
+  }
   if (f.type === 'photo') {
     return (
       <Field label={label} error={error}>
