@@ -251,7 +251,7 @@ export function toPlayers(rows: Record<string, unknown>[], mapping: Record<strin
  */
 export async function downloadTemplate(fields: RegField[], tournamentName: string, categories: string[] | null) {
   const XLSX = await import('xlsx')
-  const cols = fields.filter((f) => f.enabled && f.type !== 'photo' && f.key !== 'category').map((f) => f.label)
+  const cols = fields.filter((f) => f.enabled && f.type !== 'photo' && f.type !== 'image' && f.key !== 'category').map((f) => f.label)
   if (fields.some((f) => f.enabled && f.type === 'photo')) cols.push('Photo URL')
   if (categories?.length) cols.push('Category')
   cols.push('Base Price')

@@ -1,7 +1,8 @@
 import { BadRequestException } from '@nestjs/common'
 import { cleanCategory, cleanStr, normalizePhotoUrl, normalizeRole, ROLES, toInt } from './util'
 
-export type FieldType = 'text' | 'textarea' | 'number' | 'tel' | 'email' | 'select' | 'photo'
+/** `image` is not a question: a picture the organiser puts in the form (e.g. a payment QR code), with its label as the caption. */
+export type FieldType = 'text' | 'textarea' | 'number' | 'tel' | 'email' | 'select' | 'photo' | 'image'
 
 export interface RegField {
   key: string
@@ -14,6 +15,8 @@ export interface RegField {
   builtin?: boolean
   /** Locked fields can't be disabled (name, role) */
   locked?: boolean
+  /** For an `image` field: the organiser's picture */
+  imageUrl?: string
 }
 
 /** Player columns a built-in field writes to. */
@@ -36,7 +39,7 @@ export const DEFAULT_REG_FIELDS: RegField[] = [
   { key: 'email', label: 'Email', type: 'email', required: false, enabled: false, builtin: true },
 ]
 
-const TYPES: FieldType[] = ['text', 'textarea', 'number', 'tel', 'email', 'select', 'photo']
+const TYPES: FieldType[] = ['text', 'textarea', 'number', 'tel', 'email', 'select', 'photo', 'image']
 
 /** Validate and normalise an organiser-supplied field list. Built-ins are always present. */
 export function sanitizeFields(input: unknown): RegField[] {
@@ -59,9 +62,15 @@ export function sanitizeFields(input: unknown): RegField[] {
       const type: FieldType = TYPES.includes(f.type) && f.type !== 'photo' ? f.type : 'text'
       const options = type === 'select' ? (Array.isArray(f.options) ? f.options : []).map((o: unknown) => cleanStr(o, 60)).filter(Boolean).slice(0, 30) : undefined
       if (type === 'select' && !options?.length) throw new BadRequestException(`Question "${f.label}" needs at least one option`)
+      const key = typeof f.key === 'string' && /^q_[a-z0-9_]{1,40}$/i.test(f.key) ? f.key : `q_${Date.now().toString(36)}${i}`
+      // A picture: the caption is optional and nothing is asked, so it's never required.
+      if (type === 'image') {
+        const imageUrl = normalizePhotoUrl(cleanStr(f.imageUrl, 1000))
+        if (!imageUrl) throw new BadRequestException('Upload a picture for every picture field')
+        return { key, label: cleanStr(f.label, 120) || '', type, required: false, enabled: f.enabled !== false, imageUrl }
+      }
       const label = cleanStr(f.label, 120)
       if (!label) throw new BadRequestException('Every custom question needs a label')
-      const key = typeof f.key === 'string' && /^q_[a-z0-9_]{1,40}$/i.test(f.key) ? f.key : `q_${Date.now().toString(36)}${i}`
       return { key, label, type, required: !!f.required, enabled: f.enabled !== false, options }
     })
   return [...builtins, ...custom]
@@ -92,7 +101,8 @@ export function parseSubmission(fields: RegField[], body: Record<string, unknown
   const out: Record<string, any> = {}
   const extra: Record<string, string> = {}
   for (const f of fields) {
-    if (!f.enabled) continue
+    // Pictures are shown, not answered.
+    if (!f.enabled || f.type === 'image') continue
     const raw = body[f.key]
     const str = cleanStr(raw, f.type === 'textarea' ? 1000 : 200)
     if (!str) {
