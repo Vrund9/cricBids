@@ -315,8 +315,8 @@ export function BidTimer({ endsAt, skew, total }: { endsAt: string | null; skew:
 }
 
 /**
- * The big number. `fill` stretches the card to its row's height (beside the player card) and sizes the
- * number to the card's width, so any amount fits; `showBase` adds the player's base price at the foot.
+ * The big number, always sized to the card's width so any amount fits whole. `fill` stretches the card to its
+ * row's height (beside the player card); `showBase` adds the player's base price at the foot.
  */
 export function BidDisplay({ snap, skew, size = 'lg', timer = true, showBase, fill }: { snap: Snapshot; skew: number; size?: 'md' | 'lg' | 'xl'; timer?: boolean; showBase?: boolean; fill?: boolean }) {
   const c = snap.current!
@@ -325,16 +325,20 @@ export function BidDisplay({ snap, skew, size = 'lg', timer = true, showBase, fi
   const amount = c.currentBid ?? c.basePrice
   const status = c.player.status
   // Narrower per character as the amount grows ("₹4,000" vs "₹12,50,000"), capped for short amounts.
-  const fluidSize = fill ? { fontSize: `min(${size === 'xl' ? 8.5 : 6}rem, ${(128 / money(amount, cur).length).toFixed(1)}cqw)` } : undefined
+  // Sized to the card's width, so any amount fits whole ("₹12,50,000", "100,000 pts"); short amounts stop at the
+  // size's own maximum.
+  const cap = fill ? (size === 'xl' ? '8.5rem' : '6rem') : size === 'xl' ? '9rem' : size === 'lg' ? '4.5rem' : '3rem'
+  // ~180/chars cqw fills about 90% of the width at the display font's digit width.
+  const fluidSize = { fontSize: `min(${cap}, ${(180 / money(amount, cur).length).toFixed(1)}cqw)` }
   return (
-    <div className={cn('relative overflow-hidden rounded-3xl border border-white/10 bg-ink-950/60 p-6', fill && '@container flex h-full flex-col')}>
+    <div className={cn('@container relative overflow-hidden rounded-3xl border border-white/10 bg-ink-950/60 p-6', fill && 'flex h-full flex-col')}>
       {leader && <motion.div key={leader.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="pointer-events-none absolute inset-0" style={{ background: `radial-gradient(600px 200px at 0% 100%, ${leader.color}33, transparent 70%)` }} />}
       {/* Fixed-height rows: the countdown and leading-team chip only appear once bidding starts, and the card must not grow when they do. */}
       <div className="relative flex min-h-10 items-center justify-between gap-3">
         <p className={cn('section-label', size === 'xl' && 'text-base')}>{c.currentBid === null ? (status === 'LIVE' ? 'Opening at' : status === 'UNSOLD' ? 'No bids' : 'Base') : status === 'SOLD' ? 'Sold for' : 'Current bid'}</p>
         {timer && status === 'LIVE' && c.currentBid !== null && <BidTimer endsAt={c.timerEndsAt} skew={skew} total={snap.tournament.bidTimerSec} />}
       </div>
-      <motion.p key={amount} initial={{ scale: 1.08 }} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 400, damping: 18 }} style={fluidSize} className={cn('relative origin-left whitespace-nowrap font-display font-black tabular leading-none', fill ? 'my-auto py-4' : 'mt-1', status === 'SOLD' ? 'text-gold' : 'text-white', !fill && (size === 'xl' ? 'text-7xl sm:text-8xl xl:text-[9rem]' : size === 'lg' ? 'text-6xl sm:text-7xl' : 'text-5xl'))}>
+      <motion.p key={amount} initial={{ scale: 1.08 }} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 400, damping: 18 }} style={fluidSize} className={cn('relative origin-left whitespace-nowrap font-display font-black tabular leading-none', fill ? 'my-auto py-4' : 'mt-1', status === 'SOLD' ? 'text-gold' : 'text-white')}>
         <AnimatedNumber value={amount} format={(n) => money(n, cur)} />
       </motion.p>
       <div className={cn('relative mt-4 flex items-center', size === 'xl' ? 'min-h-14' : 'min-h-[46px]')}>
@@ -354,8 +358,9 @@ export function BidDisplay({ snap, skew, size = 'lg', timer = true, showBase, fi
       </div>
       {showBase && (
         <div className={cn('relative mt-4 flex items-center justify-between gap-3 border-t border-white/10 pt-3')}>
-          <span className={cn('font-bold uppercase tracking-[0.18em] text-gold/85', size === 'xl' ? 'text-lg' : 'text-xs')}>Base price</span>
-          <span className={cn('font-display font-black leading-none text-gold tabular', size === 'xl' ? 'text-4xl' : 'text-2xl')}>{money(c.basePrice, cur)}</span>
+          <span className={cn('min-w-0 font-bold uppercase tracking-[0.18em] text-gold/85', size === 'xl' ? 'text-lg' : 'text-xs')}>Base price</span>
+          {/* One line, shrinking for a long amount in a narrow card instead of wrapping "100,000 / pts". */}
+          <span className={cn('shrink-0 whitespace-nowrap font-display font-black leading-none text-gold tabular', size === 'xl' ? 'text-[min(2.25rem,9cqw)]' : 'text-[min(1.5rem,7cqw)]')}>{money(c.basePrice, cur)}</span>
         </div>
       )}
     </div>
