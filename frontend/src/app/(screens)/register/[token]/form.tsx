@@ -186,6 +186,31 @@ function FieldInput({ field: f, value, error, onChange, token, uploading, setUpl
       </Field>
     )
   }
+  // Tick any: the value is the ticked options, one per line (the server keeps them in the form's order).
+  if (f.type === 'checkbox') {
+    const ticked = new Set(value.split('\n').filter(Boolean))
+    const toggle = (o: string) => {
+      const next = new Set(ticked)
+      if (next.has(o)) next.delete(o)
+      else next.add(o)
+      onChange((f.options ?? []).filter((x) => next.has(x)).join('\n'))
+    }
+    return (
+      <Field label={label} error={error}>
+        <div role="group" aria-label={f.label} className={cn('grid gap-2', (f.options?.length ?? 0) > 1 && 'sm:grid-cols-2')}>
+          {f.options?.map((o) => {
+            const on = ticked.has(o)
+            return (
+              <label key={o} className={cn('flex cursor-pointer items-center gap-3 rounded-xl border px-3.5 py-3 text-sm font-semibold transition', on ? 'border-lime-glow bg-lime-glow/10 text-white' : error ? 'border-rose-hot/50' : 'border-white/10 hover:border-white/25')}>
+                <input type="checkbox" className="h-4 w-4 shrink-0 accent-lime-glow" checked={on} onChange={() => toggle(o)} />
+                <span className="min-w-0 break-words">{o}</span>
+              </label>
+            )
+          })}
+        </div>
+      </Field>
+    )
+  }
   if (f.type === 'select') {
     return (
       <Field label={label} error={error} htmlFor={id}>

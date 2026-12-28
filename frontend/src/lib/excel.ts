@@ -262,7 +262,7 @@ export async function downloadTemplate(fields: RegField[], tournamentName: strin
       if (f?.key === 'phone') return i ? '9876500002' : '9876500001'
       if (f?.key === 'role') return i ? 'All-rounder' : 'Batsman'
       if (f?.key === 'age') return i ? 22 : 27
-      if (f?.type === 'select') return f.options?.[0] ?? ''
+      if (f?.type === 'select' || f?.type === 'checkbox') return f.options?.[0] ?? ''
       if (c === 'Category') return categories?.[Math.min(i, categories.length - 1)] ?? ''
       return ''
     })

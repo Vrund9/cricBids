@@ -67,8 +67,8 @@ export interface IncrementTier {
   step: number
 }
 
-/** `image` is a picture the organiser shows in the form (e.g. a payment QR code), not a question. */
-export type FieldType = 'text' | 'textarea' | 'number' | 'tel' | 'email' | 'select' | 'photo' | 'image'
+/** `checkbox`: tick any of the options. `image` is a picture the organiser shows in the form (e.g. a payment QR code), not a question. */
+export type FieldType = 'text' | 'textarea' | 'number' | 'tel' | 'email' | 'select' | 'checkbox' | 'photo' | 'image'
 
 export interface RegField {
   key: string

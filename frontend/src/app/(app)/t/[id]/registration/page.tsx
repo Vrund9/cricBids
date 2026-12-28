@@ -16,7 +16,7 @@ import { cn } from '@/lib/cn'
 import { useConfirm } from '@/components/confirm'
 
 const TYPE_LABEL: Record<FieldType, string> = {
-  text: 'Short text', textarea: 'Paragraph', number: 'Number', tel: 'Phone', email: 'Email', select: 'Dropdown', photo: 'Photo upload', image: 'Picture / QR',
+  text: 'Short text', textarea: 'Paragraph', number: 'Number', tel: 'Phone', email: 'Email', select: 'Dropdown', checkbox: 'Checkboxes', photo: 'Photo upload', image: 'Picture / QR',
 }
 
 export default function RegistrationPage() {
@@ -85,7 +85,7 @@ export default function RegistrationPage() {
   const save = async () => {
     if (custom.some((f) => f.type !== 'image' && !f.label.trim())) return toast.error('Every custom question needs a label')
     if (custom.some((f) => f.type === 'image' && !f.imageUrl)) return toast.error('Upload a picture for every picture field')
-    if (custom.some((f) => f.type === 'select' && !f.options?.filter(Boolean).length)) return toast.error('Dropdown questions need at least one option')
+    if (custom.some((f) => (f.type === 'select' || f.type === 'checkbox') && !f.options?.filter(Boolean).length)) return toast.error('Dropdown and checkbox questions need at least one option')
     setSaving(true)
     try {
       await update({ registrationFields: fields.map((f) => ({ ...f, options: f.options?.map((o) => o.trim()).filter(Boolean) })) })
@@ -176,14 +176,14 @@ export default function RegistrationPage() {
                         onChange={(e) => {
                           const type = e.target.value as FieldType
                           // A picture isn't answered, so it's never required.
-                          patch(f.key, { type, options: type === 'select' ? f.options ?? ['', ''] : undefined, ...(type === 'image' ? { required: false } : { imageUrl: undefined }) })
+                          patch(f.key, { type, options: type === 'select' || type === 'checkbox' ? f.options ?? ['', ''] : undefined, ...(type === 'image' ? { required: false } : { imageUrl: undefined }) })
                         }}
                       >
-                        {(['text', 'textarea', 'number', 'tel', 'email', 'select', 'image'] as FieldType[]).map((ty) => <option key={ty} value={ty}>{TYPE_LABEL[ty]}</option>)}
+                        {(['text', 'textarea', 'number', 'tel', 'email', 'select', 'checkbox', 'image'] as FieldType[]).map((ty) => <option key={ty} value={ty}>{TYPE_LABEL[ty]}</option>)}
                       </Select>
                       {f.type === 'image' && <PictureUpload value={f.imageUrl} onChange={(imageUrl) => patch(f.key, { imageUrl })} />}
-                      {f.type === 'select' && (
-                        <Field className="sm:col-span-2" hint="One option per line">
+                      {(f.type === 'select' || f.type === 'checkbox') && (
+                        <Field className="sm:col-span-2" hint={f.type === 'checkbox' ? 'One option per line — players can tick any of them. One option makes a single tick box, e.g. “I agree to the tournament rules”.' : 'One option per line'}>
                           <textarea
                             className="min-h-20 w-full rounded-xl border border-white/10 bg-ink-850/80 px-3.5 py-2 text-sm focus:border-lime-glow/60 focus:outline-none"
                             value={(f.options ?? []).join('\n')}
