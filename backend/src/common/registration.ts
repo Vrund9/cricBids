@@ -1,8 +1,11 @@
 import { BadRequestException } from '@nestjs/common'
 import { cleanCategory, cleanStr, normalizePhotoUrl, normalizeRole, ROLES, toInt } from './util'
 
-/** `image` is not a question: a picture the organiser puts in the form (e.g. a payment QR code), with its label as the caption. */
-export type FieldType = 'text' | 'textarea' | 'number' | 'tel' | 'email' | 'select' | 'photo' | 'image'
+/**
+ * `checkbox` lets the player tick any of its options. `image` is not a question: a picture the organiser puts in
+ * the form (e.g. a payment QR code), with its label as the caption.
+ */
+export type FieldType = 'text' | 'textarea' | 'number' | 'tel' | 'email' | 'select' | 'checkbox' | 'photo' | 'image'
 
 export interface RegField {
   key: string
@@ -39,7 +42,7 @@ export const DEFAULT_REG_FIELDS: RegField[] = [
   { key: 'email', label: 'Email', type: 'email', required: false, enabled: false, builtin: true },
 ]
 
-const TYPES: FieldType[] = ['text', 'textarea', 'number', 'tel', 'email', 'select', 'photo', 'image']
+const TYPES: FieldType[] = ['text', 'textarea', 'number', 'tel', 'email', 'select', 'checkbox', 'photo', 'image']
 
 /** Validate and normalise an organiser-supplied field list. Built-ins are always present. */
 export function sanitizeFields(input: unknown): RegField[] {
@@ -60,8 +63,9 @@ export function sanitizeFields(input: unknown): RegField[] {
     .slice(0, 20)
     .map((f: any, i: number) => {
       const type: FieldType = TYPES.includes(f.type) && f.type !== 'photo' ? f.type : 'text'
-      const options = type === 'select' ? (Array.isArray(f.options) ? f.options : []).map((o: unknown) => cleanStr(o, 60)).filter(Boolean).slice(0, 30) : undefined
-      if (type === 'select' && !options?.length) throw new BadRequestException(`Question "${f.label}" needs at least one option`)
+      const choices = type === 'select' || type === 'checkbox'
+      const options = choices ? (Array.isArray(f.options) ? f.options : []).map((o: unknown) => cleanStr(o, 60)).filter(Boolean).slice(0, 30) : undefined
+      if (choices && !options?.length) throw new BadRequestException(`Question "${f.label}" needs at least one option`)
       const key = typeof f.key === 'string' && /^q_[a-z0-9_]{1,40}$/i.test(f.key) ? f.key : `q_${Date.now().toString(36)}${i}`
       // A picture: the caption is optional and nothing is asked, so it's never required.
       if (type === 'image') {
@@ -104,7 +108,7 @@ export function parseSubmission(fields: RegField[], body: Record<string, unknown
     // Pictures are shown, not answered.
     if (!f.enabled || f.type === 'image') continue
     const raw = body[f.key]
-    const str = cleanStr(raw, f.type === 'textarea' ? 1000 : 200)
+    const str = cleanStr(raw, f.type === 'textarea' || f.type === 'checkbox' ? 2000 : 200)
     if (!str) {
       if (f.required) throw new BadRequestException(`${f.label} is required`)
       continue
@@ -117,6 +121,17 @@ export function parseSubmission(fields: RegField[], body: Record<string, unknown
     if (f.type === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(str)) throw new BadRequestException(`${f.label} must be a valid email`)
     if (f.type === 'tel' && str.replace(/\D/g, '').length < 7) throw new BadRequestException(`${f.label} must be a valid phone number`)
     if (f.type === 'select' && f.options?.length && !f.options.includes(str)) throw new BadRequestException(`Choose a valid option for ${f.label}`)
+    // Ticked boxes arrive one per line; each must be one of the options. Kept in the form's order, as "A, B".
+    if (f.type === 'checkbox') {
+      const ticked = new Set(str.split('\n').map((s) => s.trim()).filter(Boolean))
+      if ([...ticked].some((o) => !f.options?.includes(o))) throw new BadRequestException(`Choose valid options for ${f.label}`)
+      const chosen = (f.options ?? []).filter((o) => ticked.has(o))
+      if (!chosen.length) {
+        if (f.required) throw new BadRequestException(`${f.label} is required`)
+        continue
+      }
+      value = chosen.join(', ')
+    }
     if (f.type === 'photo') {
       value = normalizePhotoUrl(str)
       if (!value) {
