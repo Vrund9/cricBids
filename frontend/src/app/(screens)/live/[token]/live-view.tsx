@@ -168,10 +168,14 @@ export function LiveView({ token, initial, projector: startProjector = false }: 
       </AnimatePresence>
     </Card>
   )
+  // Projector: when the column runs short, the bidding list gives up its oldest rows (fading out) — the current
+  // bid above it never shrinks.
   const bidsCard = parts.bids && (
-    <Card className={cn('p-5', projector && 'shrink-0')}>
+    <Card className={cn('p-5', projector && 'min-h-0 overflow-hidden')}>
       <h3 className="mb-3 section-label">Bidding</h3>
-      <BidHistory snap={snap} limit={projector ? 4 : 6} size={projector ? 'xl' : 'md'} />
+      <div className={cn(projector && 'h-full [mask-image:linear-gradient(to_bottom,black_calc(100%-5rem),transparent_calc(100%-2.5rem))]')}>
+        <BidHistory snap={snap} limit={projector ? 4 : 6} size={projector ? 'xl' : 'md'} />
+      </div>
     </Card>
   )
   // On the projector it takes whatever height is left and hides the oldest buys that don't fit.
@@ -268,7 +272,10 @@ export function LiveView({ token, initial, projector: startProjector = false }: 
                   {hasInfo && <div><InfoRow player={snap.current.player} qr={parts.qr} links={extra!.links.length > 0} info={extra!.info.length > 0} projector={projector} /></div>}
                 </div>
                 <div className={cn('flex min-w-0 flex-col', projector ? 'min-h-0 gap-5 overflow-hidden' : 'gap-6')}>
-                  <BidDisplay snap={snap} skew={skew} size="xl" timer={parts.timer} showBase={parts.basePrice} />
+                  {/* Never squeezed: its card clips its content, so as a flex item it would otherwise shrink and cut the amount. */}
+                  <div className="shrink-0">
+                    <BidDisplay snap={snap} skew={skew} size="xl" timer={parts.timer} showBase={parts.basePrice} />
+                  </div>
                   {sideCards}
                 </div>
               </div>
