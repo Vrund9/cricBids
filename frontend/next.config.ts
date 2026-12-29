@@ -3,6 +3,8 @@ import type { NextConfig } from 'next'
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  // Loads its .wasm from its own folder, so it must stay unbundled.
+  serverExternalPackages: ['harfbuzzjs'],
   experimental: {
     agentUpgrade: 'security',
     optimizePackageImports: ['lucide-react', 'motion'],
