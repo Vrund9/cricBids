@@ -91,6 +91,14 @@ export function normalizePhotoUrl(raw?: string | null): string | undefined {
   return url
 }
 
+/**
+ * Marks an answer as a picture the player uploaded in the form (a payment screenshot, an ID card…). Kept on the
+ * value itself, so it stays private to the organiser even after the question is renamed or removed.
+ * Mirrors isUpload in frontend/src/lib/display.ts.
+ */
+export const UPLOAD_MARK = '#upload'
+export const isUpload = (value: unknown) => typeof value === 'string' && /^https?:\/\/\S+#upload$/.test(value.trim())
+
 export function toInt(value: unknown): number | undefined {
   if (value === null || value === undefined || value === '') return undefined
   const n = Number(String(value).replace(/[^0-9.-]/g, ''))

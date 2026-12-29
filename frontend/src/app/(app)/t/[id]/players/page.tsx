@@ -17,7 +17,7 @@ import { downloadTemplate, exportPlayers } from '@/lib/excel'
 import { money, roleMeta } from '@/lib/format'
 import { useLiveAuction } from '@/lib/live'
 import type { DisplaySettings, Player } from '@/lib/types'
-import { BUILTIN_COLUMNS, columnHeading, columnLabel, extraHeadings, extraKey, isExtra, playerCategory, profileUrlOf } from '@/lib/display'
+import { BUILTIN_COLUMNS, columnHeading, columnLabel, extraHeadings, extraKey, isExtra, isUpload, playerCategory, profileUrlOf, uploadColumns } from '@/lib/display'
 import { cn } from '@/lib/cn'
 import { useConfirm } from '@/components/confirm'
 
@@ -111,6 +111,7 @@ export default function PlayersPage() {
     () => [...BUILTIN_COLUMNS.filter((c) => c.key !== 'category' || t.useCategories).map((c) => c.key as string), ...extras.map(extraKey)],
     [extras, t.useCategories],
   )
+  const uploads = useMemo(() => uploadColumns(players ?? []), [players])
   const shown = columns.filter((k) => display.listColumns.includes(k))
 
   // Every category to filter by: the tournament's list, plus any the players' sheet uses that isn't on it.
@@ -134,7 +135,7 @@ export default function PlayersPage() {
       const pc = playerCategory(p)?.toLowerCase() ?? ''
       if (cat && (cat === '-' ? pc : pc !== cat.toLowerCase())) return false
       if (!term) return true
-      return [p.name, p.phone, p.email, p.city, playerCategory(p), String(p.serial), ...extraCols.map((h) => p.extra?.[h])].some((v) => v?.toLowerCase().includes(term))
+      return [p.name, p.phone, p.email, p.city, playerCategory(p), String(p.serial), ...extraCols.map((h) => (isUpload(p.extra?.[h]) ? null : p.extra?.[h]))].some((v) => v?.toLowerCase().includes(term))
     })
     // `shown` is derived from display settings each render; its contents are what matter.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -282,7 +283,7 @@ export default function PlayersPage() {
                 <option value="-">No category</option>
               </Select>
             )}
-            <ColumnsMenu columns={columns} display={display} onChange={saveDisplay} tournamentId={t.id} />
+            <ColumnsMenu columns={columns} uploads={uploads} display={display} onChange={saveDisplay} tournamentId={t.id} />
           </div>
 
           <AnimatePresence>
@@ -353,8 +354,8 @@ export default function PlayersPage() {
                           : isExtra(k) ? p.extra?.[columnHeading(k)]
                           : p[k as 'phone' | 'email' | 'city' | 'battingStyle' | 'bowlingStyle']
                         return (
-                          <td key={k} className="hidden max-w-56 truncate px-2 py-2.5 text-ink-300 md:table-cell" title={typeof cell === 'string' ? cell : undefined}>
-                            {cell === null || cell === undefined || cell === '' ? <span className="text-ink-400">—</span> : cell}
+                          <td key={k} className="hidden max-w-56 truncate px-2 py-2.5 text-ink-300 md:table-cell" title={typeof cell === 'string' && !isUpload(cell) ? cell : undefined}>
+                            {cell === null || cell === undefined || cell === '' ? <span className="text-ink-400">—</span> : isUpload(cell) ? <UploadThumb url={cell} label={`${columnHeading(k)} — ${p.name}`} /> : cell}
                           </td>
                         )
                       })}
@@ -575,7 +576,7 @@ function PlayerModal({ player, onClose, tournamentId, categories, onSaved }: { p
             <p className="mb-2 font-semibold text-ink-300">Extra info</p>
             <dl className="grid gap-1 sm:grid-cols-2">
               {Object.entries(p.extra).map(([k, v]) => (
-                <div key={k} className="flex gap-2"><dt className="text-ink-400">{k}:</dt><dd className="truncate">{v}</dd></div>
+                <div key={k} className="flex gap-2"><dt className="text-ink-400">{k}:</dt><dd className="truncate">{isUpload(v) ? <UploadThumb url={v} label={k} large /> : v}</dd></div>
               ))}
             </dl>
           </div>
@@ -589,11 +590,21 @@ function PlayerModal({ player, onClose, tournamentId, categories, onSaved }: { p
   )
 }
 
+/** A picture the player uploaded in the form; opens full size in a new tab. */
+function UploadThumb({ url, label, large }: { url: string; label: string; large?: boolean }) {
+  return (
+    <a href={url} target="_blank" rel="noopener noreferrer" title="Open picture" className="inline-block align-middle">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={url} alt={label} loading="lazy" className={cn('rounded-lg border border-white/10 bg-white/5 object-cover hover:border-lime-glow/60', large ? 'h-24 w-24' : 'h-9 w-9')} />
+    </a>
+  )
+}
+
 /**
  * Pick the columns for the player list and the details for the big screen. Extra columns from the Excel
  * upload or registration form appear here too, so things like batting or bowling skill can be shown.
  */
-function ColumnsMenu({ columns, display, onChange, tournamentId }: { columns: string[]; display: DisplaySettings; onChange: (d: DisplaySettings) => void; tournamentId: string }) {
+function ColumnsMenu({ columns, uploads, display, onChange, tournamentId }: { columns: string[]; uploads: string[]; display: DisplaySettings; onChange: (d: DisplaySettings) => void; tournamentId: string }) {
   // The menu is portalled to <body> and pinned under the button, so the table card can't clip it.
   // Opens downwards, or upwards when there isn't room below; `max` is the height left for the list.
   const [at, setAt] = useState<{ top?: number; bottom?: number; right: number; max: number } | null>(null)
@@ -631,7 +642,7 @@ function ColumnsMenu({ columns, display, onChange, tournamentId }: { columns: st
     const kept = display[list].filter((k) => !columns.includes(k))
     onChange({ ...display, [list]: [...menuOrder.filter((k) => on.has(k)), ...kept] })
   }
-  const screenable = (k: string) => isExtra(k) || BUILTIN_COLUMNS.some((c) => c.key === k && c.screen)
+  const screenable = (k: string) => (isExtra(k) && !uploads.includes(k)) || BUILTIN_COLUMNS.some((c) => c.key === k && c.screen)
   const builtins = columns.filter((k) => !isExtra(k))
   const extras = columns.filter(isExtra)
   // Excel/form columns come first: they're usually what the organiser opened this for.
@@ -643,7 +654,7 @@ function ColumnsMenu({ columns, display, onChange, tournamentId }: { columns: st
       {screenable(k) ? (
         <input type="checkbox" className="mx-auto accent-lime-glow" checked={display.screenFields.includes(k)} onChange={() => toggle('screenFields', k)} aria-label={`Show ${columnLabel(k, display.labels)} on the big screen`} />
       ) : (
-        <span className="text-center text-ink-500" title={k === 'phone' || k === 'email' ? 'Contact details are never shown on public screens' : 'Already shown on the big screen'}>—</span>
+        <span className="text-center text-ink-500" title={uploads.includes(k) ? 'Pictures players upload are only for you' : k === 'phone' || k === 'email' ? 'Contact details are never shown on public screens' : 'Already shown on the big screen'}>—</span>
       )}
     </li>
   )

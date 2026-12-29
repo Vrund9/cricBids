@@ -16,7 +16,7 @@ import { cn } from '@/lib/cn'
 import { useConfirm } from '@/components/confirm'
 
 const TYPE_LABEL: Record<FieldType, string> = {
-  text: 'Short text', textarea: 'Paragraph', number: 'Number', tel: 'Phone', email: 'Email', select: 'Dropdown', radio: 'Multiple choice', checkbox: 'Checkboxes', photo: 'Photo upload', image: 'Picture / QR',
+  text: 'Short text', textarea: 'Paragraph', number: 'Number', tel: 'Phone', email: 'Email', select: 'Dropdown', radio: 'Multiple choice', checkbox: 'Checkboxes', photo: 'Photo upload', image: 'Picture / QR', upload: 'Image upload',
 }
 
 export default function RegistrationPage() {
@@ -170,7 +170,7 @@ export default function RegistrationPage() {
                       <button onClick={() => move(i, 1)} aria-label="Move down" className="hover:text-white"><ArrowDown className="h-3.5 w-3.5" /></button>
                     </div>
                     <div className="grid flex-1 gap-3 sm:grid-cols-[1fr_160px]">
-                      <Input placeholder={f.type === 'image' ? 'Caption, e.g. Scan to pay the ₹500 entry fee' : 'Question, e.g. Jersey size'} value={f.label} onChange={(e) => patch(f.key, { label: e.target.value })} />
+                      <Input placeholder={f.type === 'image' ? 'Caption, e.g. Scan to pay the ₹500 entry fee' : f.type === 'upload' ? 'What to upload, e.g. Payment screenshot' : 'Question, e.g. Jersey size'} value={f.label} onChange={(e) => patch(f.key, { label: e.target.value })} />
                       <Select
                         value={f.type}
                         onChange={(e) => {
@@ -179,7 +179,7 @@ export default function RegistrationPage() {
                           patch(f.key, { type, options: type === 'select' || type === 'radio' || type === 'checkbox' ? f.options ?? ['', ''] : undefined, ...(type === 'image' ? { required: false } : { imageUrl: undefined }) })
                         }}
                       >
-                        {(['text', 'textarea', 'number', 'tel', 'email', 'select', 'radio', 'checkbox', 'image'] as FieldType[]).map((ty) => <option key={ty} value={ty}>{TYPE_LABEL[ty]}</option>)}
+                        {(['text', 'textarea', 'number', 'tel', 'email', 'select', 'radio', 'checkbox', 'upload', 'image'] as FieldType[]).map((ty) => <option key={ty} value={ty}>{TYPE_LABEL[ty]}</option>)}
                       </Select>
                       {f.type === 'image' && <PictureUpload value={f.imageUrl} onChange={(imageUrl) => patch(f.key, { imageUrl })} />}
                       {(f.type === 'select' || f.type === 'radio' || f.type === 'checkbox') && (
@@ -194,6 +194,7 @@ export default function RegistrationPage() {
                           />
                         </Field>
                       )}
+                      {f.type === 'upload' && <p className="text-xs text-ink-400 sm:col-span-2">Players upload a picture, e.g. a payment screenshot or ID card. Only you see it, in your player list — never team owners or the big screen.</p>}
                       <div className="flex items-center gap-4 sm:col-span-2">
                         {f.type === 'image' ? (
                           <span className="text-xs text-ink-400">Shown in the form for players to see — nothing to answer.</span>

@@ -163,14 +163,23 @@ export function categoryOf(p: { category?: string | null; details?: ScreenDetail
   return p.category || (p.details ? splitDetails(p.details).category : null)
 }
 
+/** A picture the player uploaded in the form (payment screenshot, ID…): organiser only. Mirrors isUpload in backend/src/common/util.ts. */
+export const isUpload = (value: unknown): value is string => typeof value === 'string' && /^https?:\/\/\S+#upload$/.test(value.trim())
+
+/** Extra columns that hold players' uploaded pictures, which can't be shown on a screen. */
+export function uploadColumns(players: Pick<Player, 'extra'>[]) {
+  return extraHeadings(players).filter((h) => players.some((p) => isUpload(p.extra?.[h]))).map(extraKey)
+}
+
 /** Extra columns where at least one player has a web link — the choices for linking player names. */
 export function linkColumns(players: Pick<Player, 'extra'>[]) {
-  return extraHeadings(players).filter((h) => players.some((p) => asLink(String(p.extra?.[h] ?? '')))).map(extraKey)
+  return extraHeadings(players).filter((h) => players.some((p) => !isUpload(p.extra?.[h]) && asLink(String(p.extra?.[h] ?? '')))).map(extraKey)
 }
 
 /** The player's profile link from the organiser's chosen column (`nameLink`), if they have one. */
 export function profileUrlOf(p: Pick<Player, 'extra'>, nameLink: string | null | undefined) {
-  return nameLink ? asLink(String(p.extra?.[nameLink.slice(EXTRA_PREFIX.length)] ?? '')) : null
+  const value = nameLink ? p.extra?.[nameLink.slice(EXTRA_PREFIX.length)] : null
+  return value && !isUpload(value) ? asLink(String(value)) : null
 }
 
 /** A link shown in little space: "cricheroes.com/…" instead of the whole address. */
