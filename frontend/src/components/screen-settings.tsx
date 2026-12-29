@@ -8,7 +8,7 @@ import { Card, Input, Select, Switch } from './ui'
 import { api } from '@/lib/api'
 import { cn } from '@/lib/cn'
 import { useLiveAuction } from '@/lib/live'
-import { BUILTIN_COLUMNS, SCREEN_PART_GROUPS, columnHeading, columnLabel, extraHeadings, extraKey, isExtra, linkColumns, profileUrlOf, screenParts } from '@/lib/display'
+import { BUILTIN_COLUMNS, SCREEN_PART_GROUPS, columnHeading, columnLabel, extraHeadings, extraKey, isExtra, linkColumns, profileUrlOf, screenParts, uploadColumns } from '@/lib/display'
 import type { DisplaySettings, Player, ScreenPart } from '@/lib/types'
 
 /**
@@ -42,7 +42,8 @@ export function ScreenSettings() {
   const setPart = (key: ScreenPart, on: boolean) => save({ screen: { [key]: on } as DisplaySettings['screen'] }, { ...display, screen: { ...parts, [key]: on } })
 
   // Player details: the Excel/form columns first, then the standard public fields — same order as the Columns menu.
-  const fields = useMemo(() => [...extraHeadings(players).map(extraKey), ...BUILTIN_COLUMNS.filter((c) => c.screen).map((c) => c.key as string)], [players])
+  // Pictures players upload in the form are only for the organiser, so they're not offered here.
+  const fields = useMemo(() => [...extraHeadings(players).map(extraKey).filter((k) => !uploadColumns(players).includes(k)), ...BUILTIN_COLUMNS.filter((c) => c.screen).map((c) => c.key as string)], [players])
   const setField = (key: string, on: boolean) => {
     const chosen = new Set(display.screenFields)
     if (on) chosen.add(key)

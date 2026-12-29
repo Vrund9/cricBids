@@ -137,6 +137,17 @@ export class PublicController {
     return storeUpload(file)
   }
 
+  /** A picture for an `upload` question. Kept larger than photos so the text on a payment screenshot or ID stays readable. */
+  @Post('register/:token/upload')
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @UseInterceptors(imageUpload)
+  async registerUpload(@Param('token') token: string, @UploadedFile() file: Express.Multer.File) {
+    const t = await this.byRegToken(token)
+    if (!t.registrationOpen || t.status === 'COMPLETED') throw new ForbiddenException('Registrations are closed for this tournament')
+    if (!fieldsFor(t).some((f) => f.enabled && f.type === 'upload')) throw new BadRequestException('This form doesn’t ask for a picture')
+    return storeUpload(file, 1600)
+  }
+
   // ── Photo upload link: players pick their name, then upload a photo ──
 
   private async byPhotoToken(token: string) {

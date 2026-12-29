@@ -80,9 +80,9 @@ function safeJson(text: string) {
   }
 }
 
-export async function uploadImage(file: File, path = '/uploads'): Promise<string> {
+export async function uploadImage(file: File, path = '/uploads', maxSize?: number): Promise<string> {
   // Shrink first: most phone photos start above the limit and end up well under it.
-  const image = await downscale(file)
+  const image = await downscale(file, maxSize)
   if (image.size > 5 * 1024 * 1024) throw new ApiError(400, 'Image must be under 5 MB')
   const form = new FormData()
   form.append('file', image)
