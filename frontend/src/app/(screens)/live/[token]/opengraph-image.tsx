@@ -2,6 +2,7 @@ import { ImageResponse } from 'next/og'
 import { LOGO_DATA_URI } from '@/lib/brand-mark'
 import { serverGet } from '@/lib/api'
 import { moneyShort } from '@/lib/format'
+import { withIndicText } from '@/lib/og-indic'
 import { palette, type ThemeConfig } from '@/lib/themes'
 
 export const alt = 'Live cricket player auction'
@@ -37,7 +38,7 @@ export default async function Image({ params }: { params: Promise<{ token: strin
       ]
     : []
   return new ImageResponse(
-    (
+    await withIndicText(
       <div style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', padding: 70, color: 'white', fontFamily: 'sans-serif', background: `radial-gradient(900px 500px at 90% 0%, ${p.accent}38, transparent 60%), radial-gradient(700px 400px at 0% 100%, ${p.second}2e, transparent 60%), ${p.ink[1]}` }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, fontSize: 28, fontWeight: 800 }}>

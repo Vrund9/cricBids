@@ -1,6 +1,7 @@
 import { ImageResponse } from 'next/og'
 import { LOGO_DATA_URI } from '@/lib/brand-mark'
 import { serverGet } from '@/lib/api'
+import { withIndicText } from '@/lib/og-indic'
 
 export const alt = 'Player registration'
 export const size = { width: 1200, height: 630 }
@@ -11,7 +12,7 @@ export default async function Image({ params }: { params: Promise<{ token: strin
   const c = await serverGet<{ tournament: { name: string; venue?: string | null }; open: boolean; registrations: number }>(`/public/register/${token}`, 60)
   const name = c?.tournament.name ?? 'Cricket tournament'
   return new ImageResponse(
-    (
+    await withIndicText(
       <div style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', padding: 70, color: 'white', fontFamily: 'sans-serif', background: 'radial-gradient(900px 500px at 90% 0%, rgba(56,189,248,0.25), transparent 60%), #080b13' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, fontSize: 28, fontWeight: 800 }}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
