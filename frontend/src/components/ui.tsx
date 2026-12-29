@@ -302,7 +302,7 @@ export function EmptyState({ icon, art, title, children, action }: { icon?: Reac
   )
 }
 
-export function Modal({ open, onClose, title, children, className, wide, stacked }: { open: boolean; onClose: () => void; title?: React.ReactNode; children: React.ReactNode; className?: string; wide?: boolean; /** Opens above another open modal */ stacked?: boolean }) {
+export function Modal({ open, onClose, title, children, className, wide, stacked, bare }: { open: boolean; onClose: () => void; title?: React.ReactNode; children: React.ReactNode; className?: string; wide?: boolean; /** Opens above another open modal */ stacked?: boolean; /** No title or padding, and the content scrolls itself: for a fixed header and footer */ bare?: boolean }) {
   // Rendered into <body>: a modal opened from inside an animated card would otherwise be positioned
   // relative to that card (transforms trap `position: fixed`) and later cards would paint over it.
   const [mounted, setMounted] = useState(false)
@@ -336,9 +336,9 @@ export function Modal({ open, onClose, title, children, className, wide, stacked
             animate={{ y: 0, opacity: 1, scale: 1 }}
             exit={{ y: 30, opacity: 0, scale: 0.98 }}
             transition={{ type: 'spring', stiffness: 380, damping: 32 }}
-            className={cn('relative max-h-[92dvh] w-full overflow-y-auto rounded-t-3xl border border-white/10 bg-ink-850 p-6 shadow-2xl scroll-thin sm:rounded-3xl', wide ? 'sm:max-w-4xl' : 'sm:max-w-lg', className)}
+            className={cn('relative max-h-[92dvh] w-full overflow-y-auto rounded-t-3xl border border-white/10 bg-ink-850 p-6 shadow-2xl scroll-thin sm:rounded-3xl', wide ? 'sm:max-w-4xl' : 'sm:max-w-lg', bare && 'flex flex-col overflow-hidden p-0', className)}
           >
-            <div className="mb-5 flex items-start justify-between gap-4">
+            <div className={bare ? 'absolute right-5 top-5 z-10' : 'mb-5 flex items-start justify-between gap-4'}>
               {title && <h2 className="font-display text-xl font-semibold">{title}</h2>}
               <button onClick={onClose} className="-m-1 ml-auto rounded-lg p-1 text-ink-300 hover:bg-white/5 hover:text-white" aria-label="Close">
                 <X className="h-5 w-5" />
