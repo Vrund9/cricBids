@@ -1,11 +1,13 @@
 import { BadRequestException } from '@nestjs/common'
-import { cleanCategory, cleanStr, normalizePhotoUrl, normalizeRole, ROLES, toInt } from './util'
+import { isStoredUpload } from '../uploads/uploads'
+import { cleanCategory, cleanStr, normalizePhotoUrl, normalizeRole, ROLES, toInt, UPLOAD_MARK } from './util'
 
 /**
  * `checkbox` lets the player tick any of its options; `radio` shows every option and allows one. `image` is not a question: a picture the organiser puts in
- * the form (e.g. a payment QR code), with its label as the caption.
+ * the form (e.g. a payment QR code), with its label as the caption. `upload` is a picture the player sends (e.g. a payment
+ * screenshot); only the organiser ever sees it.
  */
-export type FieldType = 'text' | 'textarea' | 'number' | 'tel' | 'email' | 'select' | 'radio' | 'checkbox' | 'photo' | 'image'
+export type FieldType = 'text' | 'textarea' | 'number' | 'tel' | 'email' | 'select' | 'radio' | 'checkbox' | 'photo' | 'image' | 'upload'
 
 export interface RegField {
   key: string
@@ -42,7 +44,7 @@ export const DEFAULT_REG_FIELDS: RegField[] = [
   { key: 'email', label: 'Email', type: 'email', required: false, enabled: false, builtin: true },
 ]
 
-const TYPES: FieldType[] = ['text', 'textarea', 'number', 'tel', 'email', 'select', 'radio', 'checkbox', 'photo', 'image']
+const TYPES: FieldType[] = ['text', 'textarea', 'number', 'tel', 'email', 'select', 'radio', 'checkbox', 'photo', 'image', 'upload']
 
 /** Validate and normalise an organiser-supplied field list. Built-ins are always present. */
 export function sanitizeFields(input: unknown): RegField[] {
@@ -108,7 +110,7 @@ export function parseSubmission(fields: RegField[], body: Record<string, unknown
     // Pictures are shown, not answered.
     if (!f.enabled || f.type === 'image') continue
     const raw = body[f.key]
-    const str = cleanStr(raw, f.type === 'textarea' || f.type === 'checkbox' ? 2000 : 200)
+    const str = cleanStr(raw, f.type === 'textarea' || f.type === 'checkbox' ? 2000 : f.type === 'upload' ? 1000 : 200)
     if (!str) {
       if (f.required) throw new BadRequestException(`${f.label} is required`)
       continue
@@ -131,6 +133,11 @@ export function parseSubmission(fields: RegField[], body: Record<string, unknown
         continue
       }
       value = chosen.join(', ')
+    }
+    // Only a file that came through our own upload, never a link someone typed in for the organiser to open.
+    if (f.type === 'upload') {
+      if (!isStoredUpload(str)) throw new BadRequestException(`Upload the picture for ${f.label} again`)
+      value = str + UPLOAD_MARK
     }
     if (f.type === 'photo') {
       value = normalizePhotoUrl(str)

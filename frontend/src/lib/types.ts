@@ -67,8 +67,8 @@ export interface IncrementTier {
   step: number
 }
 
-/** `checkbox`: tick any of the options; `radio`: every option shown, pick one. `image` is a picture the organiser shows in the form (e.g. a payment QR code), not a question. */
-export type FieldType = 'text' | 'textarea' | 'number' | 'tel' | 'email' | 'select' | 'radio' | 'checkbox' | 'photo' | 'image'
+/** `checkbox`: tick any of the options; `radio`: every option shown, pick one. `image` is a picture the organiser shows in the form (e.g. a payment QR code), not a question; `upload` is a picture the player sends, seen only by the organiser. */
+export type FieldType = 'text' | 'textarea' | 'number' | 'tel' | 'email' | 'select' | 'radio' | 'checkbox' | 'photo' | 'image' | 'upload'
 
 export interface RegField {
   key: string

@@ -1,3 +1,5 @@
+import { isUpload } from './util'
+
 /**
  * What the organiser chooses to show, per tournament:
  *  - `listColumns`: columns in their own player list (any field, including phone and email).
@@ -89,7 +91,8 @@ export function asLink(value: unknown): string | null {
 /** The player's profile link from the organiser's chosen column, if they have one. */
 export function profileUrl(extra: unknown, nameLink: string | null): string | null {
   if (!nameLink || !extra || typeof extra !== 'object') return null
-  return asLink((extra as Record<string, unknown>)[nameLink.slice(EXTRA_PREFIX.length)])
+  const value = (extra as Record<string, unknown>)[nameLink.slice(EXTRA_PREFIX.length)]
+  return isUpload(value) ? null : asLink(value)
 }
 
 /** Renamed labels: valid keys only, trimmed to 40 characters; an empty name removes the rename. */
@@ -193,6 +196,8 @@ export function screenDetails(p: ScreenPlayer, fields: string[], scales: Record<
     if (key.startsWith(EXTRA_PREFIX)) {
       const heading = key.slice(EXTRA_PREFIX.length)
       value = extra[heading]
+      // Pictures players upload (payment proof, IDs) are for the organiser only: never on a screen or for team owners.
+      if (isUpload(value)) continue
       label = labels[key] || shortLabel(heading)
     } else {
       label = labels[key] || SCREEN_LABELS[key as keyof typeof SCREEN_LABELS]

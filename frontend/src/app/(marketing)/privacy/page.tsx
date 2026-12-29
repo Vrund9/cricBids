@@ -69,7 +69,7 @@ export default function PrivacyPage() {
             <ul>
               <li>Tournament details: name, venue, date, description, logo and auction rules.</li>
               <li>Teams: names, short names, colours, logos and owner names.</li>
-              <li>Players: name, playing role, batting and bowling style, category, mobile number, email, city, age, photo, base price, answers to the organiser’s own registration questions, and any extra columns in an uploaded Excel file.</li>
+              <li>Players: name, playing role, batting and bowling style, category, mobile number, email, city, age, photo, base price, answers to the organiser’s own registration questions (including any pictures they ask you to upload), and any extra columns in an uploaded Excel file.</li>
               <li>The auction itself: bids, sold and unsold players, prices and final squads.</li>
             </ul>
             <h3>Players who use a registration link</h3>

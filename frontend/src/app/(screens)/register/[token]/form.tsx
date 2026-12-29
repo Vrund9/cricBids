@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { CalendarDays, Camera, CheckCircle2, Download, Lock, MapPin, Share2 } from 'lucide-react'
+import { CalendarDays, Camera, CheckCircle2, Download, ImagePlus, Loader2, Lock, MapPin, Share2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { LogoMark } from '@/components/brand'
 import { ThemeToggle } from '@/components/theme-toggle'
@@ -22,7 +22,8 @@ const DATE_OPTS: Intl.DateTimeFormatOptions = { dateStyle: 'medium', timeStyle: 
 export function RegistrationForm({ token, config }: { token: string; config: FormConfig }) {
   const [values, setValues] = useState<Record<string, string>>({})
   const [errors, setErrors] = useState<Record<string, string>>({})
-  const [uploading, setUploading] = useState(false)
+  // How many pictures are on their way: a form can have several, and Register waits for all of them.
+  const [uploads, setUploads] = useState(0)
   const [submitting, setSubmitting] = useState(false)
   const [done, setDone] = useState<{ serial: number; name: string; approved: boolean } | null>(null)
   const t = config.tournament
@@ -113,9 +114,9 @@ export function RegistrationForm({ token, config }: { token: string; config: For
           ) : (
             <motion.form key="form" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }} onSubmit={submit} className="card mt-10 space-y-5 p-6 sm:p-8" noValidate>
               {config.fields.map((f) => (
-                <FieldInput key={f.key} field={f} value={values[f.key] ?? ''} error={errors[f.key]} onChange={(v) => set(f.key, v)} token={token} uploading={uploading} setUploading={setUploading} />
+                <FieldInput key={f.key} field={f} value={values[f.key] ?? ''} error={errors[f.key]} onChange={(v) => set(f.key, v)} token={token} onUploading={(on) => setUploads((n) => n + (on ? 1 : -1))} />
               ))}
-              <Button type="submit" size="lg" className="w-full" loading={submitting} disabled={uploading}>Register</Button>
+              <Button type="submit" size="lg" className="w-full" loading={submitting} disabled={uploads > 0}>Register</Button>
               <p className="text-center text-xs text-ink-400">Your mobile number and email are only visible to the organiser — never on the auction screen. <a href="/privacy" target="_blank" rel="noopener" className="underline hover:text-white">Privacy Policy</a></p>
             </motion.form>
           )}
@@ -126,8 +127,21 @@ export function RegistrationForm({ token, config }: { token: string; config: For
   )
 }
 
-function FieldInput({ field: f, value, error, onChange, token, uploading, setUploading }: { field: RegField; value: string; error?: string; onChange: (v: string) => void; token: string; uploading: boolean; setUploading: (v: boolean) => void }) {
+function FieldInput({ field: f, value, error, onChange, token, onUploading }: { field: RegField; value: string; error?: string; onChange: (v: string) => void; token: string; onUploading: (on: boolean) => void }) {
   const crop = useImageCrop()
+  const [uploading, setUploading] = useState(false)
+  const upload = async (file: File, path: string, maxSize?: number) => {
+    setUploading(true)
+    onUploading(true)
+    try {
+      onChange(await uploadImage(file, `/public/register/${token}/${path}`, maxSize))
+    } catch (err) {
+      toast.error((err as Error).message)
+    } finally {
+      setUploading(false)
+      onUploading(false)
+    }
+  }
   const id = `f-${f.key}`
   const label = (
     <>
@@ -171,15 +185,39 @@ function FieldInput({ field: f, value, error, onChange, token, uploading, setUpl
               e.target.value = ''
               if (!picked) return
               const file = await crop(picked, { title: 'Adjust your photo' })
-              if (!file) return
-              setUploading(true)
-              try {
-                onChange(await uploadImage(file, `/public/register/${token}/photo`))
-              } catch (err) {
-                toast.error((err as Error).message)
-              } finally {
-                setUploading(false)
-              }
+              if (file) await upload(file, 'photo')
+            }}
+          />
+        </label>
+      </Field>
+    )
+  }
+  // A picture for the organiser (payment screenshot, ID…): sent whole, not cropped, and large enough to read.
+  if (f.type === 'upload') {
+    return (
+      <Field label={label} error={error}>
+        <label className={cn('flex cursor-pointer items-center gap-4 rounded-2xl border border-dashed p-4 transition focus-within:border-lime-glow/60 hover:bg-white/[0.02]', error ? 'border-rose-hot/50' : 'border-white/15')}>
+          {value && !uploading ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={value} alt="" className="h-[72px] w-[72px] shrink-0 rounded-xl bg-white/5 object-contain" />
+          ) : (
+            <span className="grid h-[72px] w-[72px] shrink-0 place-items-center rounded-xl bg-white/5">{uploading ? <Loader2 className="h-6 w-6 animate-spin text-ink-300" /> : <ImagePlus className="h-7 w-7 text-ink-300" />}</span>
+          )}
+          <span className="text-sm">
+            <span className="block font-semibold">{uploading ? 'Uploading…' : value ? 'Change picture' : 'Upload a picture'}</span>
+            <span className="text-xs text-ink-400">Only the organiser sees this. JPG or PNG, under 5 MB.</span>
+          </span>
+          <input
+            id={id}
+            type="file"
+            accept="image/*"
+            className="sr-only"
+            aria-label={f.label}
+            disabled={uploading}
+            onChange={async (e) => {
+              const file = e.target.files?.[0]
+              e.target.value = ''
+              if (file) await upload(file, 'upload', 1600)
             }}
           />
         </label>
