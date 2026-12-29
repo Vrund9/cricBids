@@ -3,6 +3,7 @@ import type { CSSProperties, ReactNode } from 'react'
 import { LOGO_DATA_URI } from '@/lib/brand-mark'
 import { API_URL, SITE_URL, serverGet } from '@/lib/api'
 import { moneyShort, roleMeta } from '@/lib/format'
+import { withIndicText } from '@/lib/og-indic'
 import { palette, type ThemeConfig } from '@/lib/themes'
 
 // Shareable result posters (PNG): `?team=<id>` draws that team's squad, no team draws the top buys.
@@ -68,7 +69,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ token: s
 
   const [image, fonts] = await Promise.all([team ? teamPoster(meta, team) : topBuysPoster(meta, squads.teams), loadFonts()])
   const name = `${slug(meta.name)}-${team ? slug(team.name) : 'top-buys'}.png`
-  return new ImageResponse(image, {
+  return new ImageResponse(await withIndicText(image), {
     width: W,
     height: H,
     fonts,
