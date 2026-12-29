@@ -168,7 +168,7 @@ export class PlayersService {
 
   async update(tournamentId: string, playerId: string, userId: string, dto: UpdatePlayerDto) {
     const { player } = await this.ownedPlayer(tournamentId, playerId, userId)
-    const { approved, ...rest } = dto
+    const { approved, extra, ...rest } = dto
     // The validated DTO carries every field it declares, unset ones as `undefined`: keep only what the
     // request actually sent, so saving just a new photo can't reset the role or wipe the other details.
     const input = Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined)) as typeof rest
@@ -183,6 +183,16 @@ export class PlayersService {
     // The editor offers only the standard roles: re-saving the same one keeps the sheet's own wording.
     if ('role' in fields) data.roleLabel = mapped.role === player.role && !mapped.roleLabel ? player.roleLabel : mapped.roleLabel
     if (approved !== undefined) data.approved = approved
+    // Form answers and extra columns: only the ones sent change, and an empty value removes that answer.
+    if (extra) {
+      const merged = { ...((player.extra ?? {}) as Record<string, string>) }
+      for (const [key, raw] of Object.entries(extra)) {
+        const value = cleanStr(raw, 2000)
+        if (value) merged[key.slice(0, 120)] = value
+        else delete merged[key]
+      }
+      data.extra = Object.keys(merged).length ? merged : Prisma.DbNull
+    }
     const updated = await this.prisma.player.update({ where: { id: playerId }, data })
     if (approved === true && !player.approved) await this.appendToLiveQueue(tournamentId, [playerId])
     this.realtime.stateChanged(tournamentId)

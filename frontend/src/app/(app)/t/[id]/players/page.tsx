@@ -3,16 +3,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { AnimatePresence, motion } from 'motion/react'
-import { Camera, Check, Columns3, Download, FileSpreadsheet, ImagePlus, List, MonitorPlay, Pencil, Plus, RefreshCw, Search, Tag, Trash2, UserPlus, X } from 'lucide-react'
+import { Camera, Check, Columns3, Download, FileSpreadsheet, List, MonitorPlay, Pencil, RefreshCw, Search, Tag, Trash2, UserPlus, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { useTournament } from '@/components/tournament-context'
 import { ImportWizard } from '@/components/import-wizard'
 import { ShareLink } from '@/components/share'
 import { PlayersNav } from '@/components/players-nav'
 import { CricketScene } from '@/components/cricket-scene'
-import { Avatar, Badge, Button, Card, EmptyState, Field, Input, Modal, PageLoader, PlayerName, Select, StatusBadge } from '@/components/ui'
-import { api, SITE_URL, uploadImage } from '@/lib/api'
-import { useImageCrop } from '@/components/image-crop'
+import { Avatar, Badge, Button, Card, EmptyState, Input, Modal, PageLoader, PlayerName, Select, StatusBadge } from '@/components/ui'
+import { api, SITE_URL } from '@/lib/api'
+import { PlayerEditor, UploadThumb } from '@/components/player-editor'
 import { downloadTemplate, exportPlayers } from '@/lib/excel'
 import { money, roleMeta } from '@/lib/format'
 import { useLiveAuction } from '@/lib/live'
@@ -379,7 +379,7 @@ export default function PlayersPage() {
 
       {!readOnly && <>
       <ImportWizard open={importing} onClose={() => setImporting(false)} tournamentId={t.id} hasPlayers={players.length > 0} locked={started} useCategories={t.useCategories} onImported={refresh} />
-      <PlayerModal player={editing} onClose={() => setEditing(null)} tournamentId={t.id} categories={t.useCategories ? t.categoryList : null} onSaved={refresh} />
+      <PlayerEditor player={editing} onClose={() => setEditing(null)} tournamentId={t.id} fields={t.registrationFields} currency={t.currency} categories={t.useCategories ? t.categoryList : null} onSaved={refresh} />
       <CategoryModal open={catOpen} onClose={() => setCatOpen(false)} ids={[...selected]} tournamentId={t.id} existing={t.categoryList} onSaved={() => { setSelected(new Set()); refresh() }} />
       <PhotoLinkModal open={photoLinkOpen} onClose={() => setPhotoLinkOpen(false)} />
       </>}
@@ -466,137 +466,6 @@ function CategoryModal({ open, onClose, ids, tournamentId, existing, onSaved }: 
       </form>
       <button className="mt-4 text-sm text-ink-400 hover:text-white" onClick={() => save(null)}>Clear category</button>
     </Modal>
-  )
-}
-
-/** `categories` is null for tournaments without categories: the field is hidden. */
-function PlayerModal({ player, onClose, tournamentId, categories, onSaved }: { player: Player | 'new' | null; onClose: () => void; tournamentId: string; categories: string[] | null; onSaved: () => void }) {
-  const isNew = player === 'new'
-  const p = player && player !== 'new' ? player : null
-  const empty = { name: '', role: 'Batsman', category: '', phone: '', email: '', city: '', age: '', battingStyle: '', bowlingStyle: '', photoUrl: '', basePrice: '' }
-  const [form, setForm] = useState(empty)
-  const [saving, setSaving] = useState(false)
-  const [uploading, setUploading] = useState(false)
-  const crop = useImageCrop()
-
-  useEffect(() => {
-    if (p) {
-      setForm({
-        name: p.name, role: p.role, category: p.category ?? '', phone: p.phone ?? '', email: p.email ?? '', city: p.city ?? '', age: p.age ? String(p.age) : '',
-        battingStyle: p.battingStyle ?? '', bowlingStyle: p.bowlingStyle ?? '', photoUrl: p.photoUrl ?? '', basePrice: p.basePrice ? String(p.basePrice) : '',
-      })
-    } else if (isNew) setForm(empty)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [player])
-
-  const save = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setSaving(true)
-    const body: Record<string, unknown> = {
-      name: form.name,
-      role: form.role,
-      ...(categories ? { category: form.category || null } : {}),
-      phone: form.phone,
-      email: form.email,
-      city: form.city,
-      age: form.age ? Number(form.age) : null,
-      battingStyle: form.battingStyle,
-      bowlingStyle: form.bowlingStyle,
-      photoUrl: form.photoUrl || null,
-      basePrice: form.basePrice ? Number(form.basePrice) : null,
-    }
-    try {
-      if (isNew) await api(`/tournaments/${tournamentId}/players`, { body })
-      else await api(`/tournaments/${tournamentId}/players/${p!.id}`, { method: 'PATCH', body: { ...body, approved: p?.approved } })
-      toast.success(isNew ? 'Player added' : 'Player updated')
-      onClose()
-      onSaved()
-    } catch (err) {
-      toast.error((err as Error).message)
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setForm({ ...form, [k]: e.target.value })
-
-  return (
-    <Modal open={!!player} onClose={onClose} title={isNew ? 'Add player' : `Edit ${p?.name ?? ''}`}>
-      <form onSubmit={save} className="space-y-4">
-        <div className="flex items-center gap-4">
-          <Avatar src={form.photoUrl} name={form.name || '?'} size={64} />
-          <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-white/15 px-4 py-2 text-sm font-semibold hover:bg-white/5">
-            <ImagePlus className="h-4 w-4" /> {uploading ? 'Uploading…' : 'Photo'}
-            <input type="file" accept="image/*" className="hidden" onChange={async (e) => {
-              const f = e.target.files?.[0]
-              e.target.value = ''
-              if (!f) return
-              const file = await crop(f, { title: 'Adjust player photo' })
-              if (!file) return
-              setUploading(true)
-              try {
-                const url = await uploadImage(file)
-                setForm((x) => ({ ...x, photoUrl: url }))
-                // Existing players get the new photo saved immediately; new players save it with the form.
-                if (!isNew && p) {
-                  await api(`/tournaments/${tournamentId}/players/${p.id}`, { method: 'PATCH', body: { name: p.name, photoUrl: url } })
-                  toast.success('Photo updated')
-                  onSaved()
-                }
-              } catch (err) {
-                toast.error((err as Error).message)
-              } finally {
-                setUploading(false)
-              }
-            }} />
-          </label>
-        </div>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Name" className="sm:col-span-2"><Input required value={form.name} onChange={set('name')} /></Field>
-          <Field label="Role">
-            <Select value={form.role} onChange={set('role')}>{ROLES.map((r) => <option key={r}>{r}</option>)}</Select>
-          </Field>
-          {categories && (
-            <Field label="Category">
-              <Select value={form.category} onChange={set('category')}>
-                <option value="">No category</option>
-                {[...new Set([...categories, ...(form.category ? [form.category] : [])])].map((c) => <option key={c} value={c}>Category {c}</option>)}
-              </Select>
-            </Field>
-          )}
-          <Field label="Mobile"><Input type="tel" value={form.phone} onChange={set('phone')} /></Field>
-          <Field label="Age"><Input type="number" min={5} max={90} value={form.age} onChange={set('age')} /></Field>
-          <Field label="Batting style"><Input value={form.battingStyle} onChange={set('battingStyle')} /></Field>
-          <Field label="Bowling style"><Input value={form.bowlingStyle} onChange={set('bowlingStyle')} /></Field>
-          <Field label="City"><Input value={form.city} onChange={set('city')} /></Field>
-          <Field label="Own base price" hint={categories ? 'Overrides category/default' : 'Overrides the default'}><Input type="number" min={0} value={form.basePrice} onChange={set('basePrice')} /></Field>
-        </div>
-        {p?.extra && Object.keys(p.extra).length > 0 && (
-          <div className="rounded-xl border border-white/5 bg-white/[0.02] p-3 text-xs">
-            <p className="mb-2 font-semibold text-ink-300">Extra info</p>
-            <dl className="grid gap-1 sm:grid-cols-2">
-              {Object.entries(p.extra).map(([k, v]) => (
-                <div key={k} className="flex gap-2"><dt className="text-ink-400">{k}:</dt><dd className="truncate">{isUpload(v) ? <UploadThumb url={v} label={k} large /> : v}</dd></div>
-              ))}
-            </dl>
-          </div>
-        )}
-        <div className="flex justify-end gap-2 pt-2">
-          <Button type="button" variant="ghost" onClick={onClose}>Cancel</Button>
-          <Button type="submit" loading={saving} disabled={uploading}><Plus className="h-4 w-4" /> {isNew ? 'Add player' : 'Save'}</Button>
-        </div>
-      </form>
-    </Modal>
-  )
-}
-
-/** A picture the player uploaded in the form; opens full size in a new tab. */
-function UploadThumb({ url, label, large }: { url: string; label: string; large?: boolean }) {
-  return (
-    <a href={url} target="_blank" rel="noopener noreferrer" title="Open picture" className="inline-block align-middle">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={url} alt={label} loading="lazy" className={cn('rounded-lg border border-white/10 bg-white/5 object-cover hover:border-lime-glow/60', large ? 'h-24 w-24' : 'h-9 w-9')} />
-    </a>
   )
 }
 
